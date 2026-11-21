@@ -58,9 +58,13 @@ Copias cifradas:
 Clave original: demo-obal/private/backup-key.txt; copia privada en el entorno del worker.
 La clave es necesaria para restaurar. Conservar una copia en el gestor de secretos.
 Se verificó ejecución real del job y restauración en obal_restore_qa.
-LIMITACIÓN: requiere este Mac y sesión disponibles. No es un backup cloud autónomo.
-No se verificó la retención contratada del proveedor Neon. Para continuidad sin
-este equipo falta trasladar el job a un runner permanente/almacenamiento externo.
+Copia adicional autónoma: Blob privado obal-backups (store_QAURPHeRCxcBawG8),
+región gru1, vinculado solo a OBAL Production con OIDC, sin token estático.
+El cron diario de Vercel (06:00 UTC, plan Hobby) cifra y sube el respaldo, lo descarga
+para comprobar integridad y conserva 35 días. Una verificación fallida no elimina
+copias anteriores. Esta copia no depende del Mac; el LaunchAgent es una segunda copia.
+OBAL_BACKUP_KEY está guardada como secreto en Production y en private/backup-key.txt.
+No se verificó la retención contratada del proveedor Neon.
 El script de instalación es reproducible: node scripts/install-backup-schedule.mjs.
 
 VALIDACIÓN

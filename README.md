@@ -17,7 +17,7 @@ Estado, pruebas, backups y pendientes: [docs/ESTADO-2026-11-20.txt](docs/ESTADO-
 
 Los `.env*`, contraseñas, claves y backups no se versionan ni se publican.
 El plan contratado permite cron diario; los vencimientos también se revisan al operar.
-El backup programado corre en este Mac: no se presenta como servicio cloud autónomo.
+Backup diario cifrado en Blob privado, más una segunda copia programada en este Mac.
 
 ---
 ## Antecedentes históricos (pueden describir estados anteriores)

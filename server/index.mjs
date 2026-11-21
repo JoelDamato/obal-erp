@@ -11,6 +11,7 @@ import {authHandler,principal,permit,createInvite} from './auth.mjs';
 import {command,projectState,commandRoles,syncFiscal} from './commands.mjs';
 import {activate,rateLimit,updateMember,recoveryLink,revokeInvite} from './access.mjs';
 import {maintain} from './maintenance.mjs';
+import {cloudBackup} from './cloud-backup.mjs';
 import {reviewSuggestion} from './suggestions.mjs';
 const port=Number(process.env.PORT||8765),host=process.env.HOST||'127.0.0.1';
 if(!process.env.VERCEL&&host!=='127.0.0.1')throw Error('Servidor de desarrollo: solo loopback hasta implementar autenticación productiva.');
@@ -30,7 +31,7 @@ export default async function handler(req,res){try{
  if(req.headers.origin&&!allowedOrigins.includes(req.headers.origin))throw new AppError(403,'ORIGIN_DENIED','Origen no autorizado');
  if(path.startsWith('/api/auth/')){req.headers['x-obal-client-ip']=(process.env.VERCEL?req.headers['x-vercel-forwarded-for']:req.socket?.remoteAddress)||'unknown';if(!['/api/auth/sign-in/email','/api/auth/sign-out','/api/auth/get-session','/api/auth/change-password'].includes(path))throw new AppError(403,'DISABLED','Alta pública deshabilitada');return await authHandler(req,res);}
  if(path==='/api/access/activate'&&req.method==='POST'){await rateLimit('activate:'+((process.env.VERCEL?req.headers['x-vercel-forwarded-for']:req.socket?.remoteAddress)||'unknown'));return json(res,200,await activate(await body(req)));}
- if(path==='/api/cron/maintenance'&&req.method==='GET'){if(!process.env.CRON_SECRET||!safeEqual(req.headers.authorization,'Bearer '+process.env.CRON_SECRET))throw new AppError(401,'AUTH_REQUIRED','Acceso no autorizado');return json(res,200,await maintain({force:true}));}
+ if(path==='/api/cron/maintenance'&&req.method==='GET'){if(!process.env.CRON_SECRET||!safeEqual(req.headers.authorization,'Bearer '+process.env.CRON_SECRET))throw new AppError(401,'AUTH_REQUIRED','Acceso no autorizado');const maintenance=await maintain({force:true});const backup=process.env.BLOB_STORE_ID?await cloudBackup():{configured:false};return json(res,200,{...maintenance,backup});}
  const actor=await principal(req);
  if(path==='/api/session'&&req.method==='GET'){permit(actor);return json(res,200,{user:actor,commands:Object.keys(commandRoles).filter(k=>commandRoles[k].includes(actor.role)),mode:'development',project:process.env.OBAL_PROJECT,database:'Neon Postgres · São Paulo',fiscal:'simulation'});}
  if(path.startsWith('/api/')){
