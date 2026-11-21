@@ -1,3 +1,4 @@
+import {prepareStation} from './stations.mjs';
 import {createHash} from 'node:crypto';
 import {tx,AppError} from './db.mjs';
 import {execute,commandRoles,concurrent} from './command-engine.mjs';
@@ -21,13 +22,13 @@ async function applyCommand(actor,input){
  const hash=createHash('sha256').update(JSON.stringify(cmd)).digest('hex');
  return tx(async c=>{
   await c.query('SELECT pg_advisory_xact_lock(7311801)');
-  const membership=(await c.query('SELECT active,role,companies FROM obal_members WHERE user_id=$1 FOR SHARE',[actor.id])).rows[0];if(!membership?.active||membership.role!==actor.role||!membership.companies.includes(cmd.company))throw new AppError(403,'ACCESS_CHANGED','El acceso cambió. Volvé a iniciar sesión.');
+  const membership=(await c.query('SELECT active,role,companies,stations FROM obal_members WHERE user_id=$1 FOR SHARE',[actor.id])).rows[0];if(!membership?.active||membership.role!==actor.role||!membership.companies.includes(cmd.company))throw new AppError(403,'ACCESS_CHANGED','El acceso cambió. Volvé a iniciar sesión.');
   const old=(await c.query("SELECT revision,payload FROM obal_state WHERE id='main' FOR UPDATE")).rows[0];if(!old)throw new AppError(409,'NOT_INITIALIZED','Base operativa pendiente de inicialización');
   const replay=(await c.query('SELECT * FROM obal_commands WHERE request_id=$1',[cmd.requestId])).rows[0];if(replay){if(replay.actor_id!==actor.id||replay.payload_hash!==hash)throw new AppError(409,'KEY_REUSED','La clave pertenece a otra operación');return {...replay.result,replayed:true,...projectState(old,actor)}}
   if(cmd.revision!==old.revision&&!concurrent.has(cmd.action))throw new AppError(409,'STALE_EDIT','Los datos cambiaron. Actualizá y revisá esta edición; no se sobrescribió ningún dato.');
   // Requests use stable IDs. Legacy index-based edits are allowed only at the exact revision.
   if(cmd.action==='linkSaleInvoice'){const id=cmd.args[1];if((await c.query("SELECT 1 FROM obal_fiscal_jobs WHERE company=$1 AND sale_id=$2 AND status IN ('unknown','processing')",[cmd.company,id])).rowCount)throw new AppError(409,'MUST_RECONCILE','Consultá el resultado fiscal antes de vincular otra referencia');}
-  let result;try{result=await execute(old.payload,actor,cmd)}catch(e){if(e.status)throw e;throw new AppError(422,'INVALID_OPERATION','Revisá los datos y el estado de la operación. No se aplicaron cambios.')}validateState(result.payload);
+  const working=structuredClone(old.payload);prepareStation(actor,membership,working,cmd);let result;try{result=await execute(working,actor,cmd)}catch(e){if(e.status)throw e;throw new AppError(422,'INVALID_OPERATION','Revisá los datos y el estado de la operación. No se aplicaron cambios.')}validateState(result.payload);
   for(const [key,rows]of Object.entries(old.payload)){if(!Array.isArray(rows))continue;const inaccessible=rows.filter(r=>r?.company&&!actor.companies.includes(r.company));const updated=result.payload[key];for(const r of inaccessible)if(!updated?.some(n=>JSON.stringify(n)===JSON.stringify(r)))throw new AppError(403,'COMPANY_FORBIDDEN','No se permiten cambios en otra empresa');}
   const authorized=(await c.query("SELECT sale_id,company,response FROM obal_fiscal_jobs WHERE status='authorized' AND environment='simulation'")).rows;for(const j of authorized){const sale=result.payload.sales.find(s=>s.id===j.sale_id&&s.company===j.company);if(sale){sale.invoiceReference=j.response.reference;sale.documentStatus='invoiced'}}
   const revision=old.revision+1;await persistPayload(c,old.payload,result.payload,revision);

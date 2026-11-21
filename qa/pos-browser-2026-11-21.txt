@@ -1,0 +1,5 @@
+
+> obal-erp@0.2.0 test:pos
+> node --env-file=.env.qa qa/pos-browser.mjs
+
+PASS POS browser: repeated barcode incl leading zeroes, unknown scan, focus, personal cash, locked assignment, box scanner, non-fiscal print with no duplicated data

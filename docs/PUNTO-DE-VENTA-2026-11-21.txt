@@ -1,0 +1,67 @@
+OBAL × SCALO — CAJAS, BOXES, LECTOR E IMPRESIÓN
+21 de noviembre de 2026
+
+CONFIGURACIÓN
+En Usuarios > Equipo autorizado > Puesto / box se asigna cada usuario por empresa:
+- Caja personal: se crea al abrir el primer turno y pertenece a esa cuenta.
+- Caja compartida del local: se elige entre las cajas configuradas. Una sola sesión
+  puede ocupar esa caja. Cada venta conserva usuario, turno, empresa y terminal.
+- Box de atención: nombre configurable (Box 1, Box 2, etc.). Prepara pedidos y
+  reservas para recuperar en caja; el servidor bloquea venta/cobro/apertura de caja
+  desde ese puesto. El pedido guarda autor e identificación del box.
+
+No se crean cuentas adicionales: Scalo sigue siendo el único usuario activo del
+sitio hasta recibir autorización para las cuentas definitivas.
+Las notas hablan de tres cajas locales y una externa para Javier, y dos ampliables
+a tres para Andrea. No fijan la cantidad definitiva de boxes. La configuración es
+ampliable; no inventamos un número. Agregar cajas desde Cajas y turnos.
+
+CAJA POR USUARIO
+Venta y caja > Abrir mi caja > Mi caja personal > Fondo inicial > Abrir mi sesión.
+La venta usa exclusivamente la caja del turno abierto. Nadie puede abrir la caja
+personal de otra cuenta. Hay una sesión por usuario y empresa; las cajas compartidas
+no se ocupan simultáneamente. No se reasigna el puesto mientras haya un turno abierto
+o pendiente de aprobación. Cerrar y aprobar primero.
+La asignación de otra persona invalida sus sesiones de acceso: debe volver a ingresar.
+Caja operativa/box NO equivalen a un punto de venta fiscal ni asignan numeración ARCA.
+
+LECTOR
+Preparado para lectores USB/Bluetooth que funcionan como teclado y terminan la
+lectura con Enter. No requiere instalar una biblioteca para ese modo.
+Venta y caja: foco en Escanear producto; cada lectura suma 1 unidad base y mantiene
+el foco. Repetir un código acumula cantidad y recalcula la lista correspondiente.
+Se conservan ceros iniciales. Código desconocido/ambiguo no agrega productos.
+En kg, pide el peso. No se inventan equivalencias de bulto ni se decodifica peso
+variable/GS1 sin el formato del proveedor y las equivalencias reales.
+Stock > Ficha > Códigos para lector permite códigos adicionales por artículo,
+validados para que no coincidan con códigos de otros productos.
+En el formulario de pedido de box hay un campo equivalente: agrega al pedido, no
+cobra ni descuenta stock físico. Caja puede recuperar ese pedido y cobrar una vez.
+
+IMPRESIÓN
+Comprobante de la venta > Imprimir copia operativa · no fiscal.
+Formato preparado para ticket de 80 mm y diálogo de impresión del navegador.
+Se muestra claramente NO VÁLIDA COMO FACTURA. Abrir o reimprimir la copia no crea
+otra venta ni repite cobros o stock. Si el navegador bloquea la ventana, se informa
+que la venta sigue guardada y debe reintentarse la impresión, no el cobro.
+No se informa impresión exitosa por abrir el diálogo: eso no confirma papel impreso.
+
+PENDIENTE DE HARDWARE Y CONTADOR
+Joel no conoce todavía los modelos. Necesitamos foto de la etiqueta o marca/modelo:
+1. Lector: USB, Bluetooth o puerto serie; confirmar modo teclado y sufijo Enter.
+2. Impresora: marca/modelo, conexión USB/red/serie, sistema operativo y ancho de papel.
+3. Distinguir impresora convencional de tickets de controlador fiscal.
+4. Si es controlador fiscal, usar el SDK/protocolo homologado de ese modelo y probar
+   comunicación, estado, falta de papel, respuesta incierta y reimpresión. No se
+   enviaron comandos ni se presume que el diálogo del navegador controle ese equipo.
+5. Contador: emisores, puntos fiscales y comprobantes habilitados, certificados,
+   impuestos, formato legal y contingencia. La emisión fiscal real sigue bloqueada.
+No habilitar impresión fiscal automática hasta esas pruebas con el equipo físico.
+
+VERIFICACIÓN
+17 pruebas de servidor aprobadas; reglas de negocio y recuperación de comandos
+aprobadas. Prueba en navegador: escaneo repetido, ceros iniciales, código desconocido,
+foco, caja personal, bloqueo de reasignación con turno abierto, pedido de box y
+copia no fiscal sin duplicar operaciones. Pruebas con datos aislados de producción.
+Acceso Scalo y datos existentes verificados en la nueva publicación.
+No se probó el hardware físico: modelo todavía pendiente.

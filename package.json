@@ -15,7 +15,9 @@
     "test:server": "node --env-file=.env.qa --test --test-concurrency=1 server/*.test.mjs",
     "db:restore": "node scripts/restore.mjs",
     "test:outbox": "node --test qa/outbox.test.cjs",
-    "test:browser": "node --env-file=.env.qa qa/browser.mjs"
+    "test:browser": "node --env-file=.env.qa qa/browser.mjs",
+    "db:migrate:stations": "node scripts/migrate-stations.mjs",
+    "test:pos": "node --env-file=.env.qa qa/pos-browser.mjs"
   },
   "engines": {
     "node": "24.x"

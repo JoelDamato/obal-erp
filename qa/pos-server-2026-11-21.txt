@@ -1,0 +1,28 @@
+✔ Cash approval uses stable account identity and keeps the closing snapshot (431.65525ms)
+✔ Cloud backup verifies ciphertext before pruning and uses only private access (1234.261166ms)
+✔ Failed cloud verification never prunes existing backups (811.864166ms)
+✔ Fiscal helpers do not hard-code B for a monotributista receiver (0.400625ms)
+Neon verified: write acknowledgement, idempotent replay, conflict rejection, one fiscal job and timeout reconciliation.
+✔ Neon transactions: replay, conflicts, fiscal timeout recovery; isolated QA sale (3396.001833ms)
+✔ Caja projection removes costs recursively and purchasing data without changing authoritative state (431.615625ms)
+2026-11-21T12:28:30.897Z WARN [Better Auth]: Invalid password
+✔ Atomic activation, exact retry, denied public roles, recovery one-time and revoked sessions (4764.602792ms)
+✔ Activation rollback leaves no user/account on membership failure (1018.209375ms)
+✔ Public activation rate limit stored in database (467.511875ms)
+✔ Reservation expiry without browser preserves physical stock, deposits and releases once (533.8085ms)
+✔ IA requires Direction, stale previews blocked, approval atomic and replay does not repeat stock (2061.851625ms)
+✔ Replenishment rejects invalid numeric samples and invalid calendar dates (63.212458ms)
+✔ Backup encryption detects wrong keys/tampering; complete backup restore round-trip on isolated database (1423.82125ms)
+PASS: six concurrent checkouts, shared product -6, exact replay once, server prices/cost, cashier permissions, company denial, price conflict, closing session blocks sales, exclusive terminal.
+✔ Concurrent cash operations use latest state, exact replay and server permissions (10807.416375ms)
+✔ Personal cash persists, is bound to user, cannot be reassigned during open shift (2147.33675ms)
+✔ Box creates identified multitem order, cannot open cash or collect money (1986.005084ms)
+✔ Barcode aliases are validated on server, cannot collide with another SKU (978.207959ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 33993.833959

@@ -1,0 +1,1 @@
+import {pool,root} from '../server/db.mjs';import {readFile} from 'node:fs/promises';try{await pool.query(await readFile(root+'/db/004-stations.sql','utf8'));console.log('Puestos por usuario: esquema aplicado')}finally{await pool.end()}
