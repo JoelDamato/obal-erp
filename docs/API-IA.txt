@@ -1,17 +1,38 @@
-OBAL — API local de desarrollo
-URL base http://localhost:8765. No hay endpoint público todavía.
-Autenticación: Authorization: Bearer <OBAL_IA_TOKEN del .env del servidor>.
-Nunca incorporar el token a un repositorio público ni a una URL.
+OBAL — API de consulta y propuestas de carga
+Actualizado 20/11/2026
+Publicado: https://obal.scalo.tech
+Desarrollo separado: http://localhost:8765 (base obal_dev).
+Cada entorno tiene su propio token. Nunca mezclar tokens ni datos de pruebas y uso.
+
+Autenticación: Authorization: Bearer <OBAL_IA_TOKEN del entorno correspondiente>.
+No incluir el token en código público, archivos para el cliente ni URLs.
+El token permite leer y proponer cargas; NO confirmar movimientos ni crear usuarios.
+
 GET /api/products?company=Obal&offset=0&limit=100
 GET /api/stock?company=Villa%20Allende&offset=0&limit=100
+La empresa es obligatoria. Paginación: máximo 500 artículos por solicitud.
+
 POST /api/catalog/suggestions?company=Obal
 Content-Type: application/json
 {"rows":[{"code":"CODIGO-EXISTENTE","quantity":20}]}
-quantity es stock físico final, no incremento. Máximo 500 filas.
-Respuesta 201: id y status pending. No modifica stock ni costos.
-Revisión en Demo y accesos > Propuestas recibidas por API IA > Revisar carga.
-Después validar y confirmar como Dirección. Los nuevos productos requieren los
-campos documentados en la plantilla de Stock > Carga masiva.
-Propuestas conservadas para revisión; todavía no existe ciclo de cierre/aplicación
-vinculado por ID entre propuesta y carga. No reenviar la propuesta como si fuera
-una orden ni tomar pending como confirmación de movimiento.
+
+quantity es el saldo físico FINAL, no una cantidad a sumar. Entre 1 y 500 filas.
+Respuesta 201: id y status pending. Todavía no modifica stock, costos ni precios.
+Para productos existentes se actualiza exclusivamente cantidad al aprobar.
+Los productos nuevos requieren todos los campos de la plantilla en Stock > Carga
+masiva. Cantidades negativas/fraccionarias en unidades, códigos repetidos o saldos
+inferiores a lo reservado se rechazan al validar la aplicación.
+
+REVISIÓN HUMANA
+Stock > Carga masiva / IA > Propuestas recibidas de IA > Revisar.
+Dirección ve código, saldo actual, propuesto, diferencia y todos los campos enviados.
+Puede aprobar o rechazar con motivo. Si cambió la revisión del estado, debe volver
+ a revisar antes de aprobar; no se pisa un saldo más reciente.
+Aprobación, cambio de stock y auditoría se confirman juntos. Una repetición de la
+misma aprobación retorna el estado confirmado sin repetir movimientos.
+No existe endpoint de confirmación autorizado para el token de IA.
+
+PENDIENTE DE INTEGRACIÓN DEL CLIENTE
+Responsable, fuente y ejemplos de datos reales. Evitar duplicar envíos innecesarios:
+conservar el id de propuesta devuelto. Un HTTP 201 no significa stock confirmado.
+No habilitar IA autónoma para ajustes de stock ni compartir el token entre terceros.
