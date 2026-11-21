@@ -1,0 +1,11 @@
+PASS Central cannot edit stock limits
+PASS Cashier cannot edit stock limits
+PASS Negative reservation rejected
+PASS Repeated mass price approval applies once
+PASS Stale price preview rejected
+PASS Negative purchase quantity rejected
+PASS Repeated purchase submit applies once
+PASS Other company reservation cannot be released
+PASS Other company sale cannot be returned
+PASS Other company order cannot be edited
+PASS async stock adjustment rejects a changed company

@@ -1,0 +1,80 @@
+import http from 'node:http';
+import {gzipSync} from 'node:zlib';
+import {readFile,stat,realpath,appendFile} from 'node:fs/promises';
+import {resolve,extname,sep} from 'node:path';
+import {randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
+import {root,pool,AppError} from './db.mjs';
+import {readState} from './store.mjs';
+import {issue,reconcile,listJobs,fiscalCatalog,validCuit} from './fiscal.mjs';
+import {preflight} from './arca.mjs';
+import {authHandler,principal,permit,createInvite} from './auth.mjs';
+import {command,projectState,commandRoles,syncFiscal} from './commands.mjs';
+import {activate,rateLimit,updateMember,recoveryLink,revokeInvite} from './access.mjs';
+import {maintain} from './maintenance.mjs';
+import {reviewSuggestion} from './suggestions.mjs';
+const port=Number(process.env.PORT||8765),host=process.env.HOST||'127.0.0.1';
+if(!process.env.VERCEL&&host!=='127.0.0.1')throw Error('Servidor de desarrollo: solo loopback hasta implementar autenticación productiva.');
+if(process.env.VERCEL&&!process.env.OBAL_IA_TOKEN)throw Error('Falta OBAL_IA_TOKEN');
+if(!process.env.OBAL_IA_TOKEN){process.env.OBAL_IA_TOKEN=randomBytes(32).toString('hex');await appendFile(root+'/.env','\n# OBAL: token privado para API IA local (solo lectura y propuestas; no confirma movimientos)\nOBAL_IA_TOKEN='+process.env.OBAL_IA_TOKEN+'\n',{mode:0o600});}
+const safeEqual=(a,b)=>typeof a==='string'&&Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
+function json(res,status,data){const raw=Buffer.from(JSON.stringify(data)),compressed=res.obalAcceptGzip&&raw.length>65536;const bytes=compressed?gzipSync(raw,{level:1}):raw;res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Vary':'Accept-Encoding',...(compressed?{'Content-Encoding':'gzip'}:{})});res.end(bytes);}
+async function body(req){let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>4*1024*1024)throw new AppError(413,'TOO_LARGE','Carga máxima de 4 MB');chunks.push(chunk)}try{const parsed=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Error();return parsed}catch{throw new AppError(400,'BAD_JSON','JSON inválido')}}
+const appURL=process.env.OBAL_APP_URL||'http://localhost:'+port;
+const allowedOrigins=process.env.VERCEL?[new URL(appURL).origin]:['http://localhost:'+port,'http://127.0.0.1:'+port];
+const allowedHosts=allowedOrigins.map(x=>new URL(x).host);
+if(process.env.VERCEL_URL)allowedHosts.push(process.env.VERCEL_URL);
+export default async function handler(req,res){try{
+ res.obalAcceptGzip=/\bgzip\b/.test(req.headers['accept-encoding']||'');
+ if(!allowedHosts.includes(req.headers.host))throw new AppError(403,'HOST_DENIED','Host no autorizado');
+ const url=new URL(req.url,appURL),path=url.pathname;
+ if(req.headers.origin&&!allowedOrigins.includes(req.headers.origin))throw new AppError(403,'ORIGIN_DENIED','Origen no autorizado');
+ if(path.startsWith('/api/auth/')){req.headers['x-obal-client-ip']=(process.env.VERCEL?req.headers['x-vercel-forwarded-for']:req.socket?.remoteAddress)||'unknown';if(!['/api/auth/sign-in/email','/api/auth/sign-out','/api/auth/get-session','/api/auth/change-password'].includes(path))throw new AppError(403,'DISABLED','Alta pública deshabilitada');return await authHandler(req,res);}
+ if(path==='/api/access/activate'&&req.method==='POST'){await rateLimit('activate:'+((process.env.VERCEL?req.headers['x-vercel-forwarded-for']:req.socket?.remoteAddress)||'unknown'));return json(res,200,await activate(await body(req)));}
+ if(path==='/api/cron/maintenance'&&req.method==='GET'){if(!process.env.CRON_SECRET||!safeEqual(req.headers.authorization,'Bearer '+process.env.CRON_SECRET))throw new AppError(401,'AUTH_REQUIRED','Acceso no autorizado');return json(res,200,await maintain({force:true}));}
+ const actor=await principal(req);
+ if(path==='/api/session'&&req.method==='GET'){permit(actor);return json(res,200,{user:actor,commands:Object.keys(commandRoles).filter(k=>commandRoles[k].includes(actor.role)),mode:'development',project:process.env.OBAL_PROJECT,database:'Neon Postgres · São Paulo',fiscal:'simulation'});}
+ if(path.startsWith('/api/')){
+  const ui=!!actor,ia=safeEqual(req.headers.authorization,'Bearer '+process.env.OBAL_IA_TOKEN);
+  if(!ui&&!ia)throw new AppError(401,'AUTH_REQUIRED','Sesión local o token requerido');
+  if(!['GET','HEAD'].includes(req.method)&&ui&&req.headers['x-obal-request']!=='1')throw new AppError(403,'CSRF','Solicitud no autorizada');
+  if(path.startsWith('/api/commands/')&&req.method==='GET'&&ui){const id=path.slice('/api/commands/'.length);if(!/^[0-9a-f-]{36}$/i.test(id))throw new AppError(422,'INVALID_ID','Identificador inválido');const receipt=(await pool.query('SELECT result FROM obal_commands WHERE request_id=$1 AND actor_id=$2',[id,actor.id])).rows[0];return json(res,200,receipt?{...receipt.result,confirmed:true,...projectState(await readState(),actor)}:{confirmed:false});}
+  if(path==='/api/access/update'&&req.method==='POST'&&ui)return json(res,200,await updateMember(actor,await body(req)));
+  if(path==='/api/access/recovery'&&req.method==='POST'&&ui)return json(res,200,await recoveryLink(actor,await body(req)));
+  if(path==='/api/access/revoke'&&req.method==='POST'&&ui)return json(res,200,await revokeInvite(actor,await body(req)));
+  if(path==='/api/access/invites'&&req.method==='GET'&&ui){permit(actor,['Dirección']);const rows=(await pool.query("SELECT token_hash AS id,email,role,companies,state,expires_at,kind FROM obal_invites WHERE state IN ('pending','activating') AND expires_at>now() ORDER BY created_at DESC")).rows.filter(r=>r.companies.every(x=>actor.companies.includes(x)));return json(res,200,{invites:rows});}
+  if(path==='/api/commands'&&req.method==='POST'&&ui){const input=await body(req);await maintain();return json(res,200,await command(actor,input));}
+  if(path==='/api/access/invite'&&req.method==='POST'){permit(actor,['Dirección']);return json(res,201,await createInvite(actor,await body(req)));}
+  if(path==='/api/access/users'&&req.method==='GET'){permit(actor,['Dirección']);return json(res,200,{users:(await pool.query('SELECT m.user_id,m.role,m.companies,m.active,u.name,u.email FROM obal_members m JOIN "user" u ON u.id=m.user_id ORDER BY u.name')).rows.filter(u=>u.companies.every(c=>actor.companies.includes(c)))});}
+  if(path==='/api/health'&&req.method==='GET'){await pool.query('SELECT 1');return json(res,200,{ok:true,project:process.env.OBAL_PROJECT,database:'Neon',environment:'development',fiscal:'simulation'})}
+  if(path==='/api/state'&&ui){if(req.method==='GET'){await maintain();if(url.searchParams.has('since')){const r=(await pool.query("SELECT revision FROM obal_state WHERE id='main'")).rows[0];if(String(r?.revision)===url.searchParams.get('since'))return json(res,200,{revision:r.revision,unchanged:true});}return json(res,200,projectState(await readState(),actor));}throw new AppError(405,'SNAPSHOT_DISABLED','El guardado completo fue reemplazado por operaciones transaccionales');}
+  if(path==='/api/fiscal/preflight'&&req.method==='POST'&&ui){const b=await body(req);permit(actor,['Dirección','Administración'],b.company);return json(res,200,await preflight(b.company));}
+  if(path==='/api/fiscal/catalogs'&&req.method==='GET'&&ui)return json(res,200,{...fiscalCatalog,mode:'simulation'});
+  if(path==='/api/fiscal/jobs'&&req.method==='GET'&&ui){const own=actor.role==='Caja'?(await readState()).payload.sales.filter(s=>s.userId===actor.id).map(s=>s.id):null;return json(res,200,{jobs:(await listJobs()).filter(j=>actor.companies.includes(j.company)&&(!own||own.includes(j.sale_id)))});}
+  if(path==='/api/fiscal/issue'&&req.method==='POST'&&ui){const b=await body(req);permit(actor,['Dirección','Administración','Caja'],b.company);if(actor.role==='Caja'){const state=await readState();if(!state.payload.sales.some(s=>s.id===b.saleId&&s.userId===actor.id))throw new AppError(403,'FORBIDDEN','Comprobante de otra caja');}const result=await issue(b);await syncFiscal();return json(res,200,result);}
+  if(path==='/api/fiscal/reconcile'&&req.method==='POST'&&ui){const b=await body(req);permit(actor,['Dirección','Administración','Caja'],b.company);if(actor.role==='Caja'){const state=await readState();if(!state.payload.sales.some(s=>s.id===b.saleId&&s.userId===actor.id))throw new AppError(403,'FORBIDDEN','Comprobante de otra caja');}const result=await reconcile(b);await syncFiscal();return json(res,200,result);}
+  if(path==='/api/fiscal/taxpayer'&&req.method==='POST'&&ui){const b=await body(req);if(!validCuit(String(b.cuit)))throw new AppError(422,'INVALID_CUIT','CUIT inválido: revisar dígito verificador.');return json(res,503,{code:'PADRON_NOT_CONFIGURED',message:'Padrón no conectado. La venta se conserva; no se inventan razón social ni condición fiscal.'})}
+  if(['/api/products','/api/stock','/api/catalog/suggestions'].includes(path)){
+   const company=url.searchParams.get('company');if(!['Obal','Villa Allende'].includes(company))throw new AppError(422,'COMPANY_REQUIRED','Informá empresa: Obal o Villa Allende');
+   if(ui)permit(actor,null,company);const state=await readState();if(!state.payload)throw new AppError(409,'NOT_INITIALIZED','Importación inicial pendiente');
+   if(req.method==='GET'&&path!=='/api/catalog/suggestions'){const offset=Math.max(0,Number(url.searchParams.get('offset'))||0),limit=Math.min(500,Math.max(1,Number(url.searchParams.get('limit'))||100));return json(res,200,{company,revision:state.revision,total:state.payload.products.length,offset,items:state.payload.products.slice(offset,offset+limit).map(p=>({id:p.id,code:p.code,name:p.name,variant:p.variant,unit:p.unit,stock:p.stock[company]||0,reserved:p.reserved?.[company]||0,...(path==='/api/products'?{supplier:p.supplier,prices:p.prices}: {})}))})}
+   if(req.method==='POST'&&path==='/api/catalog/suggestions'){if(ui)permit(actor,['Dirección','Administración','Compras y stock'],company);const b=await body(req);if(!Array.isArray(b.rows)||!b.rows.length||b.rows.length>500)throw new AppError(422,'INVALID_ROWS','Enviar entre 1 y 500 filas');for(const row of b.rows){if(!row||typeof row!=='object'||typeof row.code!=='string'||!row.code.trim()||row.code.length>100)throw new AppError(422,'INVALID_CODE','Cada fila requiere código válido');}const id=randomUUID();await pool.query('INSERT INTO obal_catalog_suggestions(id,company,payload) VALUES($1,$2,$3)',[id,company,b]);return json(res,201,{id,status:'pending',message:'Propuesta guardada para revisión. No modificó stock ni precios.'})}
+  }
+  if(path==='/api/suggestions/review'&&req.method==='POST'&&ui)return json(res,200,await reviewSuggestion(actor,await body(req)));
+  if(path==='/api/suggestions'&&req.method==='GET'&&ui){permit(actor,['Dirección','Administración','Compras y stock']);return json(res,200,{items:(await pool.query("SELECT * FROM obal_catalog_suggestions WHERE status='pending' ORDER BY created_at DESC LIMIT 100")).rows.filter(r=>actor.companies.includes(r.company))});}
+  throw new AppError(404,'NOT_FOUND','Operación no disponible');
+ }
+ if(!['GET','HEAD'].includes(req.method))throw new AppError(405,'METHOD','Método no permitido');
+ const base=resolve(root,'dist'),file=resolve(base,'.'+decodeURIComponent(path==='/'?'/index.html':path));
+ if(!file.startsWith(base+sep)||path.split('/').some(s=>s.startsWith('.')))throw new AppError(404,'NOT_FOUND','Archivo no disponible');
+ const resolved=await realpath(file);if(!resolved.startsWith(base+sep))throw new AppError(404,'NOT_FOUND','Archivo no disponible');
+ const types={'.txt':'text/plain; charset=utf-8','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon'};
+ if(!types[extname(file)])throw new AppError(404,'NOT_FOUND','Archivo no disponible');
+ const data=await readFile(resolved);res.writeHead(200,{'Content-Type':types[extname(file)],'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin'});res.end(req.method==='HEAD'?undefined:data);
+ }catch(e){const status=e.status||(e.code==='ENOENT'?404:503);json(res,status,{code:e.code||'UNAVAILABLE',message:e.status?e.message:status===404?'Archivo no encontrado':'No se pudo confirmar con el servidor. Conservá el borrador y reintentá la misma operación.'});if(status===503)console.error('OBAL solicitud no completada:',e.code||e.name)}
+}
+if(!process.env.VERCEL){
+const server=http.createServer(handler);
+server.listen(port,host,()=>console.log(`OBAL servidor local http://localhost:${port} · Neon ${process.env.OBAL_PROJECT} · fiscal simulado`));
+process.on('SIGTERM',()=>server.close(()=>pool.end()));
+
+}

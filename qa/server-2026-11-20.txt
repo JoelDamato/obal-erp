@@ -1,0 +1,22 @@
+✔ Cash approval uses stable account identity and keeps the closing snapshot (406.061667ms)
+✔ Fiscal helpers do not hard-code B for a monotributista receiver (0.407375ms)
+Neon verified: write acknowledgement, idempotent replay, conflict rejection, one fiscal job and timeout reconciliation.
+✔ Neon transactions: replay, conflicts, fiscal timeout recovery; isolated QA sale (3346.933666ms)
+✔ Caja projection removes costs recursively and purchasing data without changing authoritative state (412.005709ms)
+2026-11-21T02:35:29.954Z WARN [Better Auth]: Invalid password
+✔ Atomic activation, exact retry, denied public roles, recovery one-time and revoked sessions (4688.999459ms)
+✔ Activation rollback leaves no user/account on membership failure (946.362208ms)
+✔ Public activation rate limit stored in database (489.475583ms)
+✔ Reservation expiry without browser preserves physical stock, deposits and releases once (469.07325ms)
+✔ IA requires Direction, stale previews blocked, approval atomic and replay does not repeat stock (2065.779958ms)
+✔ Backup encryption detects wrong keys/tampering; complete backup restore round-trip on isolated database (1503.994917ms)
+PASS: six concurrent checkouts, shared product -6, exact replay once, server prices/cost, cashier permissions, company denial, price conflict, closing session blocks sales, exclusive terminal.
+✔ Concurrent cash operations use latest state, exact replay and server permissions (10175.034958ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 25375.911667

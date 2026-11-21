@@ -1,0 +1,14 @@
+PASS: all 14 views render; incoming quantities, stock movement, company isolation, local persistence.
+PASS: migration preserves legacy prices; four lists; lowest normalized price across any list; mixed-list sale; variant stock deduction; resale without hard-coded minimum.
+PASS: demand excludes out-of-stock days, skips closed Sundays, excludes overdue receipts, zero need creates no order; enriched views render.
+PASS: usual supplier default; per-company override; grouped purchase orders retain chosen supplier and edited cost without changing stock.
+PASS: unified Stock; bulk creation, preview validation, reserved stock protection, duplicate rejection.
+PASS: next future delivery, formula wait recalculation, supplier switching, company isolation.
+PASS: 5,000-product pagination, full-catalog search and sidebar preference persistence.
+PASS: replenishment limits, filters, manual quantity to order, retained selection and 5,000-row pagination.
+PASS: automatic quantity tiers, accumulated cart, customer resale, shortage trace and incoming quantities, habitual supplier and new views.
+PASS: confirmed pending stock/cash, invoice idempotency, documentary filters, consolidation and duplicate-order guard.
+PASS: new product planning, brand snapshot, forecast persistence, export visibility and review coverage.
+PASS: overview and finance render in all modes; consolidated sales/purchases/payments remain invariant when filtering or linking invoices.
+PASS: partial purchase without invoice moves stock; repeated invoice linking preserves stock/payments; purchase breakdown, filters and company isolation.
+PASS: example totals and documentary breakdown; reload is idempotent; stock net +270.

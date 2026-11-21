@@ -1,0 +1,31 @@
+const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
+const nodes=new Map(),storage=new Map(),sessions=new Map();const stub=()=>({innerHTML:'',value:'',style:{},classList:{add(){},remove(){},toggle(){}},remove(){},setAttribute(){},getAttribute(){return ''},insertAdjacentHTML(){},showModal(){},close(){},focus(){},addEventListener(){},querySelector(){return stub()},querySelectorAll(){return []}});
+const ctx={console,Intl,Date,Math,JSON,Number,String,Object,Array,Set,Blob,URL,structuredClone,setTimeout(){},document:{addEventListener(){},querySelector(s){if(!nodes.has(s))nodes.set(s,stub());return nodes.get(s)},querySelectorAll(){return []},body:{classList:{toggle(){}}},createElement(){return {click(){}}}},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},sessionStorage:{getItem:k=>sessions.get(k)||null,setItem:(k,v)=>sessions.set(k,v),removeItem:k=>sessions.delete(k)},FormData:class{constructor(f){return Object.entries(f)}},assert};ctx.window=ctx;vm.createContext(ctx);
+const scripts=[...fs.readFileSync('dist/index.html','utf8').matchAll(/src="([^?]+)\?/g)].map(m=>m[1]).filter(s=>!['table-viewport.js','sidebar-icons.js','example-operations.js','backend.js','bootstrap.js'].includes(s));
+for(const s of scripts){if(s==='operations-nov11.js')vm.runInContext('render=()=>{};',ctx);vm.runInContext(fs.readFileSync('dist/'+s,'utf8'),ctx,{filename:s})}
+
+vm.runInContext(`
+render=()=>{};views.sales=()=>{};const ev=f=>({preventDefault(){},target:f});
+function reset(){db=seed();user=profiles.direccion;documentView='invoiced';page='orders';cart=[];activeOrder=null;customerDraft=null;}
+reset();const initial=stock(pby(2));
+customerDraft={company:co(),user:user.name,requestId:'MULTI-QA',lines:[{id:2,qty:10},{id:3,qty:2}]};
+saveCustomerOrder(ev({client:'QA box',clientId:'final',channel:'Boxes'}));const o=orderById('MULTI-QA');assert.equal(o.lines.length,2);assert.equal(stock(pby(2)),initial);assert.equal(o.lines[0].reservedQty,10);
+const total=orderAmount(o),deposit=roundPrice(total*.2);const input={requestId:'DP-QA',reference:'TR-QA',confirmed:'on'};saveDeposit(ev(input),o.id);saveDeposit(ev(input),o.id);assert.equal(orderAdvance(o),deposit);assert.equal(db.customerPayments.length,1);
+openCashSession(ev({terminal:'Caja 1',opening:'0',expectedClose:''}));const session=myCashSession();orderToSale(o.id);assert.equal(cart.length,2);assert.equal(o.reserved,true);checkout(ev({terminal:'Caja 1',payment:'Efectivo'}));const sale=db.sales[0];assert.equal(sale.total,total);assert.equal(sale.advanceApplied,deposit);assert.equal(sale.cash,roundPrice(total-deposit));assert.equal(cashSessionBalance(session),sale.cash);assert.equal(stock(pby(2)),initial-10);assert.equal(o.reserved,false);assert.equal(db.customerPayments[0].appliedSaleId,sale.id);assert.equal(monthlyTotals().collection,total);orderToSale(o.id);assert.equal(cart.length,0);
+issueDemoInvoice(sale.id,'ok');markPrepared(o.id);const movements=db.movements.length;saveDelivery(ev({q0:'4',q1:'1',receiver:'QA'}),o.id);assert.equal(o.delivered,false);saveDelivery(ev({q0:'6',q1:'1',receiver:'QA'}),o.id);assert.equal(o.delivered,true);saveDelivery(ev({q0:'1',q1:'0',receiver:'QA'}),o.id);assert.equal(db.movements.length,movements);assert.equal(o.lines[0].delivered,10);
+correctPayment(ev({payment:'Tarjeta',cashPart:'0',reason:'QA'}),sale.id);assert.equal(sale.cash,0);correctPayment(ev({payment:'Efectivo',cashPart:'0',reason:'QA'}),sale.id);assert.equal(sale.cash,roundPrice(total-deposit));
+reset();customerDraft={company:co(),user:user.name,requestId:'EX-QA',lines:[{id:2,qty:4}]};saveCustomerOrder(ev({client:'QA',clientId:'final',channel:'Boxes'}));const exp=orderById('EX-QA');exp.expiresAt=new Date(Date.now()-1).toISOString();assert.equal(expireReservations(),1);assert.equal(expireReservations(),0);assert.equal(exp.lines[0].reservedQty,0);extendReservation(ev({hours:'24',reason:'Autorizado QA'}),exp.id);assert.equal(exp.lines[0].reservedQty,4);
+const before=stock(pby(2));const transfer={requestId:'TRAS-QA',from:'Sin asignar',to:'Depósito QA',qty:'20',reason:'Recibido'};transferLocation(ev(transfer),2);transferLocation(ev(transfer),2);assert.equal(stock(pby(2)),before);assert.equal(locationsFor(pby(2))['Depósito QA'],20);assert.equal(db.transfers.length,1);assert.equal(Object.values(locationsFor(pby(2))).reduce((a,b)=>a+b,0),before);
+const cost=pby(2).cost,prices=JSON.stringify(pby(2).prices);saveCostEvidence(ev({requestId:'COT-QA',supplier:'QA',cost:'999',validUntil:'2099-01-01',eligible:'on',kind:'Habitual'}),2);assert.equal(commercialReference(2),999);assert.equal(pby(2).cost,cost);assert.equal(JSON.stringify(pby(2).prices),prices);
+const eg={requestId:'EG-QA',concept:'Alquiler',amount:'1200',date:opToday(),method:'Transferencia',reference:'REF-QA'};saveGeneralExpense(ev(eg));saveGeneralExpense(ev(eg));assert.equal(db.generalExpenses.length,1);assert.equal(monthlyTotals().expenses,1200);assert.equal(db.expenses.length,0);
+console.log('PASS: multiline order, deposit once, final cash net of advance, monthly receipt reconciliation, partial delivery no stock duplicate, reservation expiry and authorized extension, internal transfer invariant, commercial vs historical cost, general expense replay.');
+`,ctx);
+
+vm.runInContext("const parsed=parseStockCsv('code;quantity\\nVAS-TL-AZ;12');assert.equal(parsed.items[0].quantity,12);assert.throws(()=>parseStockCsv('code,quantity\\n\"bad,12'));",ctx);
+(async()=>{await vm.runInContext(`(async()=>{
+reset();const p=pby(2),physical=stock(p),cost=p.cost;
+db.orders.unshift({id:'QA-BONUS',company:co(),supplier:p.supplier,date:'2026-11-18',status:'Pendiente',lines:[{id:2,qty:10,received:0,cost:100}]});
+const event=ev({q0:'10',actual0:'100',bonus0:'2',invoice:'',tax:'0',freight:'0',perceptions:'0',discount:'0'});
+await receive(event,'QA-BONUS');assert.equal(stock(p),physical+12);assert.equal(p.cost,cost);assert.equal(db.receipts[0].net,1000);assert.equal(db.receipts[0].bonuses[0].effectiveUnitCost,1000/12);
+await receive(event,'QA-BONUS');assert.equal(stock(p),physical+12);
+})()`,ctx);console.log('PASS: CSV validation and bonus receipt stock once, effective acquisition cost without repricing.');})().catch(e=>{console.error(e);process.exitCode=1});

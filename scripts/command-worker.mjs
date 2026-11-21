@@ -1,0 +1,2 @@
+import {command} from '../server/commands.mjs';import {pool} from '../server/db.mjs';
+process.once('message',async({actor,input})=>{try{const result=await command(actor,input);result.payload={cashSessions:result.payload.cashSessions};await new Promise((resolve,reject)=>process.send({result},e=>e?reject(e):resolve()));}catch(e){await new Promise(resolve=>process.send({error:{message:e.message,code:e.code,status:e.status}},resolve))}finally{await pool.end();process.disconnect()}});

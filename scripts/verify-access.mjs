@@ -1,0 +1,19 @@
+import {auth} from '../server/auth.mjs';import {randomBytes} from 'node:crypto';
+import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {root,pool} from '../server/db.mjs';
+if(new URL(process.env.DATABASE_URL).pathname!=='/obal_dev')throw Error('Usar .env.development: prueba de accesos bloqueada sobre publicación');
+try{
+ const base='http://localhost:8765';const privateText=await readFile(root+'/private/ACCESO-SCALO.txt','utf8');const password=privateText.match(/Contraseña: (.+)/)[1];const headers={'Content-Type':'application/json',Origin:base};
+ assert.equal((await fetch(base+'/api/session')).status,401);assert.equal((await fetch(base+'/api/state')).status,401);assert.equal((await fetch(base+'/.env')).status,404);
+ assert.equal((await fetch(base+'/api/auth/sign-up/email',{method:'POST',headers,body:JSON.stringify({email:'intruder@test.local',name:'fake',password:'untrusted-password'})})).status,403);
+ const login=await fetch(base+'/api/auth/sign-in/email',{method:'POST',headers,body:JSON.stringify({email:'scalo@obal.local',password})});assert.equal(login.status,200);const cookie=login.headers.getSetCookie().map(x=>x.split(';')[0]).join('; ');assert.ok(login.headers.getSetCookie().some(c=>/HttpOnly/i.test(c)));assert.ok(!JSON.stringify(await login.json()).includes(password));
+ const h={...headers,Cookie:cookie,'X-OBAL-Request':'1'};const session=await(await fetch(base+'/api/session',{headers:h})).json();assert.equal(session.user.name,'Scalo');assert.equal(session.user.role,'Dirección');assert.ok(!session.token);
+ assert.equal((await fetch(base+'/api/state',{method:'PUT',headers:h,body:'{}'})).status,405);
+ assert.equal((await fetch(base+'/api/commands',{method:'POST',headers:{...h,Origin:'https://other.example'},body:'{}'})).status,403);
+ const state=await(await fetch(base+'/api/state',{headers:h})).json();assert.ok(state.payload.products.length);
+ assert.equal((await fetch(base+'/api/auth/sign-out',{method:'POST',headers:h,body:'{}'})).status,200);
+ assert.equal((await fetch(base+'/api/session',{headers:h})).status,401);
+ const active=(await pool.query('SELECT u.name,m.role FROM obal_members m JOIN "user" u ON u.id=m.user_id WHERE m.active')).rows;assert.deepEqual(active,[{name:'Scalo',role:'Dirección'}]);
+ const qaEmail='qa-access-'+Date.now()+'@example.invalid',qaPassword=randomBytes(24).toString('base64url');const created=await auth.api.signUpEmail({body:{email:qaEmail,password:qaPassword,name:'QA acceso temporal'}});
+ try{await pool.query("INSERT INTO obal_members(user_id,role,companies) VALUES($1,'Caja',$2)",[created.user.id,JSON.stringify(['Villa Allende'])]);const l=await fetch(base+'/api/auth/sign-in/email',{method:'POST',headers,body:JSON.stringify({email:qaEmail,password:qaPassword,role:'Dirección'})});assert.equal(l.status,200);const qaCookie=l.headers.getSetCookie().map(x=>x.split(';')[0]).join('; ');const qh={...headers,Cookie:qaCookie,'X-OBAL-Request':'1','X-Role':'Dirección'};const qs=await(await fetch(base+'/api/session',{headers:qh})).json();assert.equal(qs.user.role,'Caja');const qstate=await(await fetch(base+'/api/state',{headers:qh})).json();assert.equal(qstate.payload.staff.length,0);assert.equal(qstate.payload.products[0].stock.Obal,undefined);assert.equal((await fetch(base+'/api/commands',{method:'POST',headers:qh,body:JSON.stringify({action:'savePrices',company:'Villa Allende'})})).status,403);await pool.query('UPDATE obal_members SET active=false WHERE user_id=$1',[created.user.id]);assert.equal((await fetch(base+'/api/session',{headers:qh})).status,401);}finally{await pool.query('UPDATE obal_members SET active=false WHERE user_id=$1',[created.user.id])}
+ console.log('PASS: only Scalo active; real login; HttpOnly session; public signup blocked; unauthenticated reads denied; snapshot writes disabled; cross-origin denied; logout revokes session.');
+}finally{await pool.end()}

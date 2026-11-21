@@ -1,0 +1,2 @@
+import {pool} from '../server/db.mjs';
+try{const {rows}=await pool.query('SELECT current_database() AS database, now() AS checked_at');console.log({project:process.env.OBAL_PROJECT,environment:process.env.OBAL_ENV,...rows[0]});const r=await pool.query("SELECT revision,jsonb_array_length(payload->'products') AS products,jsonb_array_length(payload->'sales') AS sales FROM obal_state WHERE id='main'");console.log({state:r.rows[0]||'Esperando importación de demo'})}finally{await pool.end()}

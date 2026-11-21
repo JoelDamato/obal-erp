@@ -1,0 +1,115 @@
+OBAL × SCALO — IMPLEMENTACIÓN Y PENDIENTES
+Actualización: 20 de noviembre de 2026
+
+Este archivo reemplaza como estado vigente las notas de implementación del 18/11.
+Los documentos anteriores se conservan como antecedentes, no como lista actual.
+
+RESUELTO EN ESTA ENTREGA
+- Recuperación durable de operaciones por usuario, conservando el mismo ID entre
+  pestañas. Antes de reenviar se consulta el resultado confirmado en el servidor.
+  No se habilita guardar si no se pudo conservar el intento. Borradores recuperables
+  desde Usuarios; no habilitan ventas sin conexión ni congelan precios antiguos.
+- Caja ya no recibe costos, márgenes ni colecciones de compras/recepciones/costos.
+  Se mantiene el cálculo de precios y costos autorizado del lado del servidor.
+- Dirección puede editar rol/empresas, suspender/reactivar, revocar invitaciones
+  y generar recuperación de contraseña de una hora. Los cambios revocan sesiones.
+  No puede quitarse su propio acceso. No hay registro público ni emails automáticos.
+- Alta de usuario, credencial, membresía y consumo de invitación en una transacción.
+  Se utiliza el hash de Better Auth; activación con límites de intentos en la base.
+  Los enlaces repetidos no crean otra cuenta. Se conserva solo Scalo en publicación.
+- Propuestas IA: revisión de campos y cantidades, aprobación por Dirección o rechazo
+  con motivo. Revalidación contra la revisión actual; aplicación y estado atómicos.
+  Repetir la aprobación no repite stock. La IA nunca confirma por sí misma.
+- Reservas: liberación y auditoría del servidor, sin mover stock físico ni borrar
+  señas. Mantenimiento diario en Vercel y revisión al consultar/operar, limitada a
+  una vez por minuto. No depende del temporizador de una pantalla abierta.
+- La fecha de planificación se actualiza al día de Argentina; no queda congelada
+  en noviembre 4. Validación de días/cantidades/fechas de fórmula y proveedores
+  con apóstrofes en el nombre.
+- Consultas periódicas sin enviar el estado si la revisión no cambió; respuestas
+  grandes comprimidas. Snapshots como máximo cada 15 minutos y retención limitada
+  (30 días, conservando los últimos 100), en vez de uno completo por movimiento.
+- Reintentos limitados ante contención transaccional, con la misma identidad de
+  operación. No se reintenta automáticamente una edición comercial desactualizada.
+- Bases separadas de desarrollo, QA y restauración. Pruebas del servidor bloqueadas
+  si apuntan a la base publicada. Acceso Scalo conservado en desarrollo separado.
+- Correcciones responsive de formularios y filtros: 17 pantallas revisadas a 1440,
+  390 y 360 píxeles, incluyendo nombres largos de terminales/productos.
+  Menú y cambio de vista táctiles en móvil; no dependen de atajos de teclado.
+- Respaldo cifrado y comprobación de integridad; restaurador que no permite
+  sobrescribir producción. Sesiones excluidas: restaurar exige volver a ingresar.
+
+BASES Y ARCHIVOS DE ENTORNO
+Proyecto Neon existente: obal-erp-dev, autumn-dust-08247559.
+Las bases están separadas, pero comparten el mismo proyecto/infraestructura Neon:
+- neondb: sitio publicado; .env y variables Production de Vercel.
+- obal_dev: desarrollo local; .env.development. npm start abre localhost:8765.
+- obal_qa: pruebas destructivas; .env.qa. Servidor de QA en localhost:8787.
+- obal_restore_qa: ensayos de recuperación; .env.restore.
+Todos los archivos contienen credenciales privadas, tienen permisos restringidos
+ y están excluidos de Git. Nunca copiar una URL de QA a Production ni al revés.
+
+BACKUP AUTOMÁTICO
+LaunchAgent: tech.scalo.obal.backup, diario 03:15 hora local del Mac.
+Worker independiente del directorio Documents:
+  ~/Library/Application Support/OBAL Backup/
+Copias cifradas:
+  ~/Library/Application Support/OBAL Backup/archive/
+Clave original: demo-obal/private/backup-key.txt; copia privada en el entorno del worker.
+La clave es necesaria para restaurar. Conservar una copia en el gestor de secretos.
+Se verificó ejecución real del job y restauración en obal_restore_qa.
+LIMITACIÓN: requiere este Mac y sesión disponibles. No es un backup cloud autónomo.
+No se verificó la retención contratada del proveedor Neon. Para continuidad sin
+este equipo falta trasladar el job a un runner permanente/almacenamiento externo.
+El script de instalación es reproducible: node scripts/install-backup-schedule.mjs.
+
+VALIDACIÓN
+Regresiones de reglas existentes: verify.cjs, verify-operations.cjs,
+verify-adversarial.cjs, verify-next.cjs.
+Pruebas nuevas: aislamiento de lectura, altas atómicas y rollback, recuperación,
+revocación, rate limit, vencimientos sin navegador, aprobación IA idempotente,
+cifrado/integridad y restauración. Backend probado con Node 24.
+Carga: 5.000 productos y seis procesos de cajas independientes. Prueba completa
+incluye apertura, venta, precios del servidor, reintentos, permisos, bloqueo de
+caja cerrada y exclusividad de terminal. La suite ampliada tardó unos 34 segundos;
+ese tiempo es la suite completa, no la latencia de una venta.
+Navegador: login real, alta/revocación de invitación, pantallas responsive y pérdida
+simulada de respuesta DESPUÉS de confirmar, cierre de pestaña y recuperación:
+una venta y un solo descuento de stock.
+No es validación con impresoras, lectores ni teléfonos físicos del cliente.
+
+PENDIENTE DE JAVIER Y ANDREA
+1. Padrón real/exportación Flexxus: variantes, equivalencias, cuatro listas,
+   clientes/reventa, proveedores y stock por empresa y ubicación.
+2. Saldos de apertura con fecha única: bancos/cajas, clientes/proveedores, cheques,
+   anticipos/señas y comprobantes de origen; responsables y fecha de corte.
+3. Personas, roles, empresas, autorizaciones y cantidad/equipos de cajas.
+4. Política y ejemplos de devolución parcial, reintegro/saldo a favor, mercadería
+   dañada, cancelación con seña, reserva vencida con seña y faltante luego del cobro.
+5. Pagos mixtos (segundo medio), límites de crédito, conciliación QR/transferencias,
+   comisiones y cheques de terceros/endosos si efectivamente los usan.
+6. Traslados: si requieren despacho/tránsito/recepción y tratamiento de diferencias.
+   Operaciones entre CUIT distintos se validan también con el contador.
+7. Casos de devolución a proveedor, diferencias de factura, gastos y bonificaciones.
+8. Planilla de personal para confirmar qué conceptos registrar; no asumir nómina.
+9. Muestra de JSON y responsable de conectar/revisar IA. El circuito técnico ya existe.
+10. Modelos de impresoras/lectores, tickets/etiquetas, aceptación y contingencia.
+Localizar primero planillas/calendarios ya enviados antes de pedirlos otra vez.
+
+PENDIENTE DEL CONTADOR
+Continúa bloqueada la emisión fiscal real, sin credenciales ni habilitaciones.
+Por CUIT: emisor/condición, tipos de comprobante habilitados, matriz de receptores,
+puntos de venta dedicados, numeración/corte, certificados y autorizaciones,
+impuestos por artículo, señas/NC/ND, formatos y procedimiento de contingencia.
+Checklist completo: docs/PEDIDOS-DE-INFORMACION.txt.
+La integración real y sus pruebas de homologación siguen siendo trabajo técnico
+pendiente, además de recibir estos datos; no es solo completar una configuración.
+
+OTRAS CONDICIONES DE SALIDA
+- Ensayo con datos reales, historial representativo, hardware y usuarios designados.
+- Medir latencia con el volumen definitivo. El estado sigue almacenado como JSON;
+  estas mejoras no equivalen a capacidad ilimitada ni a una normalización completa.
+- Cerrar circuitos de devolución/excepciones al recibir definiciones; hoy no se
+  inventan reintegros, documentos fiscales o políticas de crédito.
+- Establecer contingencia, capacitación, responsables y aceptación del reemplazo.
+- Los tres meses siguientes siguen destinados a pulido, corrección de bugs y soporte.

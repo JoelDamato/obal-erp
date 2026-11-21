@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS obal_members (user_id text PRIMARY KEY, role text NOT NULL CHECK(role IN ('Dirección','Administración','Coordinación','Caja','Compras y stock')), companies jsonb NOT NULL, active boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS obal_invites (token_hash text PRIMARY KEY, email text, role text NOT NULL, companies jsonb NOT NULL, state text NOT NULL DEFAULT 'pending', expires_at timestamptz NOT NULL, created_by text, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS obal_commands (request_id uuid PRIMARY KEY, actor_id text NOT NULL, payload_hash text NOT NULL, result jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS obal_access_audit (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, actor_id text, action text NOT NULL, detail jsonb NOT NULL DEFAULT '{}', at timestamptz NOT NULL DEFAULT now());

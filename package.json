@@ -1,0 +1,31 @@
+{
+  "name": "obal-erp",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file=.env.development server/index.mjs",
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:check": "node scripts/db-check.mjs",
+    "db:backup": "node scripts/backup.mjs",
+    "test": "npm run test:rules && npm run test:outbox && npm run test:server",
+    "db:migrate:auth": "node scripts/migrate-auth.mjs",
+    "access:scalo": "node scripts/provision-scalo.mjs",
+    "test:rules": "node verify.cjs && node verify-operations.cjs && node verify-adversarial.cjs && node verify-next.cjs",
+    "test:server": "node --env-file=.env.qa --test --test-concurrency=1 server/*.test.mjs",
+    "db:restore": "node scripts/restore.mjs",
+    "test:outbox": "node --test qa/outbox.test.cjs",
+    "test:browser": "node --env-file=.env.qa qa/browser.mjs"
+  },
+  "engines": {
+    "node": "24.x"
+  },
+  "dependencies": {
+    "better-auth": "^1.7.25",
+    "fast-xml-parser": "^5.12.1",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
+  }
+}

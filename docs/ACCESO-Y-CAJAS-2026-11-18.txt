@@ -1,0 +1,74 @@
+OBAL × SCALO — ACCESO REAL Y CAJAS SIMULTÁNEAS
+18/11/2026
+
+ACCESO HABILITADO
+Solo Scalo, rol Dirección, ambas empresas. No se crearon cuentas definitivas
+para Javier, Andrea ni personal. Perfiles temporales de QA deshabilitados.
+Usuario: scalo. Contraseña inicial en private/ACCESO-SCALO.txt (archivo privado).
+Entrada: http://localhost:8765/login.html. Cambio de contraseña desde Acceso.
+
+AUTENTICACIÓN
+Better Auth 1.7.25 sobre Neon: usuarios, hashes de contraseña, sesiones persistentes
+con cookie HttpOnly/SameSite, duración de 12 horas y cierre de sesión revocable.
+Sin registro público. Roles y empresas se obtienen de la base, no del navegador.
+La API exige sesión y valida permiso y empresa de cada operación. Un perfil
+modificado en localStorage o una cabecera de rol no concede acceso.
+El secreto está identificado en .env. .env, private/, backups/ y dependencias
+excluidos del Git del proyecto, también del repositorio local anidado.
+
+TRABAJO SIMULTÁNEO
+Ya no se permite PUT del estado completo desde el navegador.
+Cada acción envía identificador único, parámetros y contexto limitado. El servidor
+aplica las reglas sobre la última versión confirmada, dentro de una transacción.
+La venta vuelve a calcular cantidades, precios, costos y seña desde datos vigentes;
+si cambió el total, pide revisión antes de cobrar. No acepta un total arbitrario.
+Una venta descuenta stock y registra cobro en la sesión del usuario una sola vez.
+Cada caja física admite una sesión abierta; una sesión en cierre rechaza ventas.
+Autorizar retiro/cierre requiere otra cuenta de Coordinación o Dirección.
+Con solo Scalo no se puede aprobar su propia solicitud: se conserva esa separación.
+Cuando habilitemos personal, cada cajero tendrá su propia cuenta, no Scalo compartida.
+
+REINTENTOS Y CONFLICTOS
+Clave idempotente persistida por operación y usuario. Ante respuesta perdida,
+reintenta la misma solicitud y recibe el resultado existente. No crea otra venta.
+Borradores e intentos pendientes quedan por usuario y pestaña en sessionStorage;
+recargar conserva el intento. Cerrar definitivamente la pestaña puede perder el
+borrador local no enviado, pero no borra operaciones confirmadas en Neon.
+Las cajas refrescan cambios cada cinco segundos sin reemplazar formularios abiertos.
+Ventas, aperturas, cierres, pedidos, señas y recepciones se resuelven sobre el estado
+vigente. Ediciones administrativas de una versión vieja se rechazan para revisión,
+en lugar de sobrescribir cambios de otro usuario. La vista Central sigue de consulta.
+
+PRUEBAS
+- Acceso Scalo, cookie HttpOnly, salida e invalidación de la sesión.
+- Sin sesión: no se puede leer estado ni escribir operaciones.
+- Registro público bloqueado y escritura de snapshot deshabilitada.
+- Caja no puede cambiar precios ni ganar Dirección enviando otro rol.
+- Empresa no autorizada y personal ajeno excluidos del estado de respuesta.
+- Deshabilitar un usuario corta su acceso aunque conserve una cookie válida.
+- Seis cajas: ventas concurrentes sobre el mismo producto; seis ventas y seis
+  descuentos de stock, cada cobro en su sesión.
+- Reenvío concurrente de la misma solicitud: una sola venta.
+- Precio manipulado, caja ocupada y venta durante cierre: rechazados.
+- Un solicitante renombrado no puede aprobar su propio cierre; otra cuenta
+  autorizada conserva esperado, contado y diferencia del arqueo.
+- Repetición con 5.000 productos en Neon: aprobada. Primera prueba detectó espera
+  de bloqueo; corregida con cola de confirmación y escritura de campos modificados.
+- Regresiones de compras, señas, devoluciones, cheques, conteos y precios aprobadas.
+
+ALCANCE TÉCNICO Y SIGUIENTE PASO
+El servidor sigue en esta computadora y la base en Neon; no se publicó a Internet.
+Para usar computadoras físicas del local faltan instalación de acceso común con
+HTTPS/red, usuarios del personal y prueba con impresoras/lectores e Internet reales.
+El motor mantiene el modelo JSON del prototipo y reutiliza reglas compartidas en
+servidor; ahora tiene comandos transaccionales y permisos, no guardado de snapshots
+remotos. Las escrituras se serializan para conservar consistencia. No se midió aún
+un turno completo con historial grande ni múltiples servidores de producción.
+Backups privados incluyen usuarios/cuentas y permisos, sin restaurar sesiones activas.
+Falta validar el procedimiento de recuperación y operación productiva.
+Emisión ARCA real, certificados y reglas fiscales: PENDIENTE DEL CONTADOR.
+
+PRUEBA EN INTERFAZ
+Ingreso Scalo validado; sesión conservada tras reiniciar el servidor. Apertura
+de Caja 1 con fondo $0 confirmada desde el navegador y guardada en Neon.
+Se deja esa sesión abierta para continuar probando la demo.

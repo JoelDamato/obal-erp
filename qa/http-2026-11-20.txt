@@ -1,0 +1,1 @@
+PASS HTTP: login, HttpOnly, roles, data isolation, CSRF, malformed input, IA limits, cron authorization, delta polling and immediate revocation

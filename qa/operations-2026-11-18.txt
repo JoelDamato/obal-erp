@@ -1,0 +1,2 @@
+PASS: negative stock, automatic pricing, sale/invoice idempotency, payment correction, cashier sessions, independent approval, closing snapshot, cheque replacement/debit, supplier debt, count cutoff, Central/company/role guards, persistence and new views.
+PASS: payment replay, overlapping counts, legacy Central guard, purchasing permissions, integer receipt, invoice linking, fee snapshot, separate operator drafts and covered/overdue cheque debt.

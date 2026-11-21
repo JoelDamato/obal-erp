@@ -1,0 +1,96 @@
+OBAL × SCALO — INFORMACIÓN PARA CERRAR IMPLEMENTACIÓN
+18 de noviembre de 2026
+
+PARA JAVIER Y ANDREA
+1. Datos reales de arranque: exportación de Flexxus de productos/códigos/variantes,
+   equivalencias unidad-paquete-bulto, cuatro listas, clientes y condición de reventa,
+   proveedores y stock por empresa/ubicación. Enviar una muestra y luego el padrón.
+   Elegir fecha de corte y responsables del conteo y aprobación de diferencias.
+2. Saldos de apertura: caja, bancos, caja fuerte, clientes, proveedores, cheques
+   pendientes y anticipos/señas. Indicar fecha común y evitar volver a cargar pagos
+   incluidos en esos saldos. Necesitamos ejemplos de deuda y su comprobante origen.
+3. Operación real: usuarios y funciones por caja/box, quién puede aprobar ajustes,
+   cambiar precios, extender reservas, corregir cobros y cerrar diferencias.
+   Indicar simultaneidad, equipos, lectores, impresoras y formato de ticket/etiqueta.
+4. Pedidos: responsable de preparación, entregas parciales y retiro por terceros.
+   Resolver cancelación con seña, seña mayor al saldo, reserva vencida con seña,
+   faltante luego de pagar y cambios de artículos. No hace falta redefinir el 20%
+   y las 24 horas ya acordados; necesitamos resolver sus excepciones.
+5. Devoluciones: ejemplos reales, quién autoriza, efectivo/reintegro/saldo a favor,
+   mercadería dañada o vendible, devolución parcial y qué documento debe quedar.
+6. Compras: bonificaciones/unidades gratis, promociones y vigencias, proveedores
+   alternativos, pedido mínimo, gastos de envío, facturas con diferencias,
+   entrega parcial, devolución al proveedor y moneda. Confirmar qué cotizaciones
+   pueden definir la referencia comercial máxima y durante cuánto tiempo.
+7. Stock: mínimos/máximos por producto y empresa, ubicaciones, responsables de
+   salida/recepción de traslados y cómo manejar diferencias. Separar traslado
+   interno de una operación entre CUIT distintos; esta última se ve con contador.
+8. Finanzas: política de cuenta corriente/límites, conciliación de transferencias
+   y QR, acreditaciones/comisiones, rechazo/reemplazo de cheques, anticipos y
+   qué indicadores necesitan mensualmente. Definir criterio de valuación junto
+   al contador. No confundir margen bruto con utilidad neta.
+9. Arranque: quién aprueba cada circuito, casos reales para pruebas, fecha de corte,
+   período de convivencia con Flexxus, canal de soporte y responsable de contingencia.
+10. IA: quién conecta el endpoint, qué campos enviará, ejemplos del JSON y quién
+    revisa las propuestas. La IA no confirma movimientos sin validación humana.
+
+PARA EL CONTADOR — POR CADA EMISOR / CUIT
+1. Identificación completa: razón social, CUIT, condición IVA, domicilio fiscal y
+   comercial, ingresos brutos/convenio multilateral, inicio de actividad y datos
+   legales que deben figurar impresos. Indicar qué empresa emite cada operación;
+   los nombres OBAL/Facturas 2/Central no determinan automáticamente un emisor.
+2. Comprobantes habilitados efectivamente para ese CUIT: A, variantes de A, B o C,
+   notas de crédito/débito, restricciones/leyendas; FCE MiPyME si corresponde.
+   Pedir una matriz emisor/receptor/operación y ejemplos válidos, no elegir por nombre.
+3. Puntos de venta específicos para Web Services y ambiente, sucursal/caja y
+   sistema que hoy los utiliza. Evitar numeración concurrente con Flexxus u otro
+   facturador. Coordinar corte y consultar último autorizado por CUIT/punto/tipo.
+4. Configuración ARCA: homologación y producción por separado, certificado público
+   y autorizaciones del representante. Generamos CSR y conservamos la clave privada
+   en el servidor; el contador gestiona la autorización y devuelve el certificado.
+   No enviar clave fiscal ni regenerar la clave después de emitir el certificado.
+   Confirmar asociación WSAA/WSFE y servicio de padrón por separado, vigencia y
+   responsable de renovación. Para identidad puede usarse padrón A13; confirmar
+   servicio/alcance necesario para constancia y condición tributaria del receptor.
+5. Reglas de cliente: tipo/número de documento, condición IVA y domicilio cuando
+   corresponda; requisitos vigentes de consumidor final y cómo resolver un CUIT
+   no encontrado/inactivo o condición no verificable. No fijar límites monetarios
+   sin validar norma vigente y forma de actualización.
+6. Artículos e impuestos: alícuota IVA por artículo, gravados/exentos/no gravados,
+   precios con o sin IVA, descuentos y bonificaciones, percepciones/retenciones,
+   otros tributos, redondeos y moneda/tipo de cambio. Enviar casos numéricos completos.
+7. Concepto bienes/servicios/mixto, fechas de prestación y vencimiento si aplican;
+   comprobantes asociados y fechas para notas de crédito/débito; tratamiento fiscal
+   de señas/anticipos, saldo y ventas con entrega/factura en momentos distintos.
+8. Representación: modelo de factura/ticket autorizado, leyendas, QR, CAE y su
+   vencimiento, datos obligatorios y formato de impresoras. Reimpresión conserva
+   número/CAE; no genera una operación nueva.
+9. Contingencia de mostrador: procedimiento legal aprobado si ARCA o Internet no
+   responden, documento permitido, cuándo entregar y quién resuelve pendientes.
+   Un remito/presupuesto o comprobante simulado no reemplaza una factura autorizada.
+10. Validación conjunta en homologación: cada tipo habilitado, cada IVA, receptor,
+    descuentos, NC parcial, seña y saldo, rechazo, timeout después de autorizar,
+    consulta posterior y reimpresión. Firmar aceptación antes de producción.
+
+PARA EVITAR ERRORES EN MOSTRADOR
+- Validar catálogos vigentes: comprobantes, documentos, IVA, conceptos, monedas,
+  tributos, puntos de venta y condición IVA receptor. El catálogo general no
+  garantiza que todos sus tipos estén habilitados para un emisor concreto.
+- Fijar emisor/punto/tipo antes de enviar y conservar solicitud y respuesta.
+- Si hay respuesta incierta, consultar el resultado; no repetir a ciegas ni cambiar
+  número/CUIT. Rechazo y caída previa al envío son estados distintos.
+- Stock, venta y cobro se registran una vez; autorizar o reimprimir no los repite.
+- Separar factura autorizada, impresión fallida y cobro pendiente.
+- Alerta operativa visible y cola de resolución con responsable; nada debe perderse
+  por cerrar la ventana. No es posible garantizar que un servicio externo nunca falle.
+
+ACLARACIÓN VERIFICADA SOBRE ACELERATOR
+No copiar la regla visible que asignaba B a todo monotributista receptor.
+Según ARCA, responsable inscripto a responsable inscripto o monotributista
+corresponde a A o la variante autorizada. Confirmar matriz y habilitación con contador.
+Fuentes oficiales:
+https://www.arca.gob.ar/facturacion/regimen-general/
+https://www.arca.gob.ar/ws/documentacion/wsaa.asp
+https://www.arca.gob.ar/ws/documentacion/certificados.asp
+https://www.arca.gob.ar/ws/documentacion/catalogo.asp
+https://servicios1.afip.gov.ar/WSFEv1/Service.asmx

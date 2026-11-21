@@ -1,0 +1,77 @@
+ACTUALIZACIÓN POSTERIOR: acceso real y concurrencia incorporados. Ver
+docs/ACCESO-Y-CAJAS-2026-11-18.txt; los puntos de acceso simulado y falta de
+comandos del registro inferior quedaron superados. Fiscal sigue pendiente.
+
+OBAL × SCALO — ESTADO DE IMPLEMENTACIÓN — 18/11/2026
+
+BASE REAL CONECTADA
+Neon Postgres exclusivo: obal-erp-dev, plan Free, São Paulo.
+Proyecto: autumn-dust-08247559. Branch: br-lively-lab-b61gcsmz.
+Aplicación local: http://localhost:8765/. No se publicó una app en Internet.
+Credenciales: demo-obal/.env; identificación del proyecto en los comentarios.
+El servidor confirma cada guardado. Reintentos con la misma clave no duplican.
+Una revisión desactualizada se rechaza; permite descargar borrador y recuperar
+la versión del servidor. Conserva snapshots anteriores y copia local previa.
+
+INCORPORADO
+- Pedidos de varios artículos, reserva parcial disponible y faltantes visibles.
+- Reserva de 24 horas, liberación al revisar vencimientos y extensión autorizada
+  con motivo. La revisión automática requiere una sesión abierta.
+- Seña del 20% mediante transferencia verificada; saldo en caja descontando
+  esa seña. No se registra nuevamente como ingreso al cerrar la venta.
+- Recuperación del pedido en caja y agregados de autoservicio.
+- Entregas parciales con control de cantidades; sin segundo movimiento de stock.
+- Verificación manual de acreditación de transferencias y QR.
+- Casos de devolución parcial para revisión; reintegro/NC/stock pendientes de política.
+- Traslados internos entre ubicaciones sin alterar el stock total de la empresa.
+- Cotizaciones habituales/promocionales, vigencia y elegibilidad explícita;
+  referencia comercial máxima separada del costo histórico.
+- Historial de cambios de precios; egresos generales y resumen mensual.
+- CSV de Excel con validación previa, etiquetas del filtro y preparación con responsable.
+- Unidades bonificadas en recepción, costo efectivo registrado sin cambiar listas.
+- Mínimos de proveedor configurables y aviso de órdenes por debajo del mínimo.
+- API IA local autenticada: lectura y recepción de propuestas, sin confirmar stock.
+- Cola fiscal persistente en Neon; simulación de autorización, rechazo,
+  indisponibilidad y respuesta perdida. Consulta recupera el mismo comprobante.
+- Reimpresión independiente, claramente sin validez fiscal.
+- Adaptador de lectura WSAA/WSFE y consulta de catálogos preparado para credenciales.
+
+LÍMITES Y TRABAJO TÉCNICO ABIERTO — NO DEPENDEN TODOS DEL CLIENTE
+Este es un entorno de desarrollo, no un ERP fiscal listo para mostrador real.
+El almacenamiento operativo usa un snapshot JSON con control de revisión;
+rechaza conflictos pero aún no permite edición concurrente por seis cajas sin
+recargar. Faltan comandos de negocio transaccionales, esquema por entidades,
+autenticación real, permisos del servidor, usuarios nominales y pruebas de carga.
+La interfaz mantiene perfiles de demostración; el servidor solo escucha localmente.
+Emisión ARCA real bloqueada; falta integrar emisión y padrón, validar permisos,
+catálogos y reglas con credenciales de homologación y pruebas de extremo a extremo.
+La consulta de CUIT no inventa condición fiscal cuando no está conectada.
+Faltan automatización y ensayo de restauración de backups, monitorización y
+alertas externas, despliegue productivo y plan de contingencia aprobado.
+La expiración de reservas debe pasar a un trabajo del servidor para operar sin
+sesiones abiertas. Traslados actuales son internos e inmediatos; no inter-CUIT.
+Los informes mensuales no equivalen al resultado contable ni a flujo bancario
+conciliado. Saldos iniciales y política de costos aún deben validarse.
+CSV importado: hasta 500 filas, sin lectura de XLSX nativo. Etiquetas: formato inicial;
+medidas/impresora definitivas pendientes. Mínimos de proveedor: aviso comercial,
+no bloqueo. Preparación identificada; falta circuito de recepción de traslados.
+No se clasifican como faltantes del cliente las tareas de desarrollo anteriores.
+
+QA
+Pruebas de regresión existentes + pedidos/señas/entrega/ubicaciones/egresos.
+Pruebas contra Neon: confirmación, reenvío idempotente, conflicto de revisión,
+un único trabajo fiscal y recuperación de respuesta incierta.
+No se emitió ninguna factura fiscal ni se usaron certificados de Acelerator.
+
+CRITERIO DE SALIDA
+Los primeros tres meses incluyen un sistema operable y los circuitos críticos
+validados. Los otros tres son pulido, corrección de bugs y soporte; no sustituyen
+los requisitos mínimos para operar ni las pruebas fiscales antes del arranque.
+
+VERIFICACIÓN FINAL ADICIONAL
+API HTTP: sin token 401, origen ajeno 403, .env no accesible, JSON inválido 400,
+configuración fiscal ausente 422 identificable y descarga de pendientes disponible.
+Navegador: pedido QA Neon creado, encontrado en Postgres y cancelado con motivo
+para liberar su reserva. Se conserva el historial del ensayo.
+CSV: lectura y rechazo de comillas inválidas. Bonificación: suma stock una vez,
+conserva neto facturado y costo efectivo sin modificar precios/referencia histórica.

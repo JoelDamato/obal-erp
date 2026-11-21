@@ -1,0 +1,17 @@
+OBAL — API local de desarrollo
+URL base http://localhost:8765. No hay endpoint público todavía.
+Autenticación: Authorization: Bearer <OBAL_IA_TOKEN del .env del servidor>.
+Nunca incorporar el token a un repositorio público ni a una URL.
+GET /api/products?company=Obal&offset=0&limit=100
+GET /api/stock?company=Villa%20Allende&offset=0&limit=100
+POST /api/catalog/suggestions?company=Obal
+Content-Type: application/json
+{"rows":[{"code":"CODIGO-EXISTENTE","quantity":20}]}
+quantity es stock físico final, no incremento. Máximo 500 filas.
+Respuesta 201: id y status pending. No modifica stock ni costos.
+Revisión en Demo y accesos > Propuestas recibidas por API IA > Revisar carga.
+Después validar y confirmar como Dirección. Los nuevos productos requieren los
+campos documentados en la plantilla de Stock > Carga masiva.
+Propuestas conservadas para revisión; todavía no existe ciclo de cierre/aplicación
+vinculado por ID entre propuesta y carga. No reenviar la propuesta como si fuera
+una orden ni tomar pending como confirmación de movimiento.

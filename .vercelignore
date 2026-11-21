@@ -1,0 +1,17 @@
+*
+!package.json
+!package-lock.json
+!vercel.json
+!api
+!api/**
+!server
+!server/**
+server/*.test.mjs
+!scripts
+!scripts/build-public.mjs
+!dist
+!dist/**
+dist/cambios.html
+dist/guia-reunion.html
+dist/qa-y-proxima-reunion.html
+dist/pendientes-implementacion.txt
