@@ -117,3 +117,20 @@ OTRAS CONDICIONES DE SALIDA
   inventan reintegros, documentos fiscales o políticas de crédito.
 - Establecer contingencia, capacitación, responsables y aceptación del reemplazo.
 - Los tres meses siguientes siguen destinados a pulido, corrección de bugs y soporte.
+
+PUBLICACIÓN VERIFICADA
+Sitio: https://obal.scalo.tech
+Deployment activo: dpl_rFZSDzRr7WnkGXQAFkXchthEmAf8 (READY, Production).
+Código de ejecución publicado: commit 3ab0f65, rama codex/obal-hardening-20261120.
+Acceso probado sobre el dominio final: Scalo, logout, menú móvil, cambio de vista
+ y Stock sin desborde. Se conservaron 8 productos y 4 ventas, solo Scalo activo.
+Sin errores JavaScript en ese recorrido ni errores runtime en la consulta de Vercel.
+Cron habilitado y asociado a ese deployment. Ejecución manual verificada del job:
+backup saved=true, verified=true, revisión 83, 93.453 bytes cifrados.
+El backup cloud se descargó dentro del job y se comprobó su integridad antes de
+aceptarlo. La restauración completa a otra base se ensayó con una copia cifrada local.
+Para restaurar una descarga de Blob se usa el mismo script y clave: AES-GCM verifica
+integridad aunque el archivo descargado no tenga un .sha256 adicional.
+Pruebas: cuatro suites de reglas, dos de outbox, doce de backend más dos cloud,
+HTTP y navegador; prueba separada de seis procesos con 5.000 artículos.
+Dependencias: npm audit sin vulnerabilidades conocidas al cierre de la revisión.
