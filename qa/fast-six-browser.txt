@@ -1,0 +1,4 @@
+Browser confirmations wave 1: [{"box":1,"ms":2645,"id":"V-000011"},{"box":2,"ms":1321,"id":"V-000008"},{"box":3,"ms":607,"id":"V-000006"},{"box":4,"ms":2131,"id":"V-000010"},{"box":5,"ms":1725,"id":"V-000009"},{"box":6,"ms":956,"id":"V-000007"}]
+Browser confirmations wave 2: [{"box":1,"ms":3055,"id":"V-000016"},{"box":2,"ms":1092,"id":"V-000012"},{"box":3,"ms":1543,"id":"V-000013"},{"box":4,"ms":3756,"id":"V-000017"},{"box":5,"ms":1957,"id":"V-000014"},{"box":6,"ms":2468,"id":"V-000015"}]
+Browser confirmations wave 3: [{"box":1,"ms":1638,"id":"V-000020"},{"box":2,"ms":677,"id":"V-000018"},{"box":3,"ms":3019,"id":"V-000023"},{"box":4,"ms":2422,"id":"V-000022"},{"box":5,"ms":1059,"id":"V-000019"},{"box":6,"ms":1999,"id":"V-000021"}]
+PASS browser: 6 authenticated cashiers, 5000 products, 18 distinct sales, all stocks exact, cash=13560, no JS errors. Timings ms: [[2645,1321,607,2131,1725,956],[3055,1092,1543,3756,1957,2468],[1638,677,3019,2422,1059,1999]]

@@ -1,0 +1,16 @@
+
+> obal-erp@0.2.0 test:load
+> OBAL_QA_MULTIPROCESS=1 OBAL_QA_5000=1 node --env-file=.env.qa --test server/multiuser.test.mjs
+
+Load fixture: 5000 products; 3645136 response bytes
+Checkout latency ms (6 simultaneous): [1608,1991,2371,2768,3143,3525]
+PASS: six concurrent checkouts, shared product -6, exact replay once, server prices/cost, cashier permissions, company denial, price conflict, closing session blocks sales, exclusive terminal.
+✔ Concurrent cash operations use latest state, exact replay and server permissions (23697.349625ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 23951.485709

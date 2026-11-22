@@ -14,11 +14,13 @@
     "test:rules": "node verify.cjs && node verify-operations.cjs && node verify-adversarial.cjs && node verify-next.cjs",
     "test:server": "node --env-file=.env.qa --test --test-concurrency=1 server/*.test.mjs",
     "db:restore": "node scripts/restore.mjs",
-    "test:outbox": "node --test qa/outbox.test.cjs",
+    "test:outbox": "node --test qa/outbox.test.cjs qa/state-sync.test.cjs",
     "test:browser": "node --env-file=.env.qa qa/browser.mjs",
     "db:migrate:stations": "node scripts/migrate-stations.mjs",
     "test:pos": "node --env-file=.env.qa qa/pos-browser.mjs",
-    "test:adversarial": "node qa/daily-adversarial.cjs && node --env-file=.env.qa qa/extreme-adversarial.mjs"
+    "test:adversarial": "node qa/daily-adversarial.cjs && node --env-file=.env.qa qa/extreme-adversarial.mjs",
+    "test:load": "OBAL_QA_MULTIPROCESS=1 OBAL_QA_5000=1 node --env-file=.env.qa --test server/multiuser.test.mjs",
+    "test:load:browser": "node --env-file=.env.qa qa/six-cash-browser.mjs"
   },
   "engines": {
     "node": "24.x"

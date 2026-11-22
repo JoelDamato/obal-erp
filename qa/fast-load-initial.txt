@@ -1,0 +1,12 @@
+Load fixture: 5000 products; 3636763 response bytes
+Checkout latency ms (6 simultaneous): [1077,1509,1952,2379,2819,3275]
+PASS: six concurrent checkouts, shared product -6, exact replay once, server prices/cost, cashier permissions, company denial, price conflict, closing session blocks sales, exclusive terminal.
+✔ Concurrent cash operations use latest state, exact replay and server permissions (25239.519834ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 25630.226208

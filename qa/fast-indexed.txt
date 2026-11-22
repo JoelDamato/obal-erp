@@ -1,0 +1,20 @@
+Load fixture: 5000 products; 3636763 response bytes
+{"checkoutTimings":[["locked",377],["read",517],["engine",552],["written",714],["committed",766]]}
+{"checkoutTimings":[["locked",765],["read",920],["engine",959],["written",1134],["committed",1180]]}
+{"checkoutTimings":[["locked",1185],["read",1338],["engine",1361],["written",1523],["committed",1565]]}
+{"checkoutTimings":[["locked",1567],["read",1737],["engine",1767],["written",1928],["committed",1979]]}
+{"checkoutTimings":[["locked",1975],["read",2117],["engine",2151],["written",2315],["committed",2360]]}
+{"checkoutTimings":[["locked",2343],["read",2491],["engine",2524],["written",2684],["committed",2734]]}
+Checkout latency ms (6 simultaneous): [1059,1472,1856,2267,2652,3045]
+{"checkoutTimings":[["locked",80],["read",150],["engine",183],["written",344],["committed",387]]}
+{"checkoutTimings":[["locked",82],["read",134],["committed",177]]}
+PASS: six concurrent checkouts, shared product -6, exact replay once, server prices/cost, cashier permissions, company denial, price conflict, closing session blocks sales, exclusive terminal.
+✔ Concurrent cash operations use latest state, exact replay and server permissions (22635.0815ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 22979.253833

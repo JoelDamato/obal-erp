@@ -1,3 +1,4 @@
+import {checkoutFast} from './checkout-fast.mjs';
 import {prepareStation} from './stations.mjs';
 import {createHash} from 'node:crypto';
 import {tx,AppError} from './db.mjs';
@@ -20,6 +21,7 @@ async function applyCommand(actor,input){
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cmd.requestId)||!Number.isInteger(cmd.revision)||!Array.isArray(cmd.args)||cmd.args.length>4)throw new AppError(422,'INVALID_COMMAND','Operación inválida');
  if(['approveCash','approveAdjustment'].includes(cmd.action)&&typeof cmd.args[1]!=='boolean')throw new AppError(422,'INVALID_DECISION','La autorización debe ser una decisión explícita');
  const hash=createHash('sha256').update(JSON.stringify(cmd)).digest('hex');
+ if(cmd.action==='checkout'&&cmd.responseMode==='delta')return projectState(await checkoutFast(actor,cmd,hash),actor);
  return tx(async c=>{
   await c.query('SELECT pg_advisory_xact_lock(7311801)');
   const membership=(await c.query('SELECT active,role,companies,stations FROM obal_members WHERE user_id=$1 FOR SHARE',[actor.id])).rows[0];if(!membership?.active||membership.role!==actor.role||!membership.companies.includes(cmd.company))throw new AppError(403,'ACCESS_CHANGED','El acceso cambió. Volvé a iniciar sesión.');

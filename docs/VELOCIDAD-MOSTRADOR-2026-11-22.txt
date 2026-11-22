@@ -1,0 +1,74 @@
+OBAL × SCALO — VELOCIDAD Y CONCURRENCIA DE MOSTRADOR
+22 de noviembre de 2026
+
+RESULTADO
+Misma prueba anterior: 6 procesos independientes, 5.000 artículos, venta simultánea
+del mismo producto. El peor tiempo bajó de 9.479 ms a 3.525 ms en la última corrida
+(aproximadamente 63% menos). Corridas intermedias: máximos 3.275 / 3.433 / 3.045 ms.
+Incluye crear los procesos y abrir conexiones desde este equipo hacia Neon QA.
+No comparar ese arranque en frío directamente con una caja ya abierta.
+
+Prueba adicional en navegador: 6 usuarios autenticados, 5.000 artículos, 3 tandas
+de ventas simultáneas; una de las tandas usa artículos distintos.
+- Tanda 1: 2.202 / 959 / 1.265 / 1.894 / 663 / 1.591 ms.
+- Tanda 2: 1.964 / 2.272 / 1.374 / 1.649 / 1.038 / 667 ms.
+- Tanda 3: 2.228 / 1.576 / 1.259 / 945 / 1.910 / 636 ms.
+Desde clic hasta confirmación visible: 0,64 a 2,27 segundos; mediana 1,48 segundos.
+Estos tiempos no incluyen ingresar al sistema o cargar por primera vez el catálogo.
+Se excluye facturación ARCA e impresión física, todavía pendientes de configuración.
+
+CAMBIOS
+- La confirmación consulta y procesa sólo los artículos vendidos, sin llevar los
+  5.000 al motor de reglas y devolverlos a la caja después de cada venta.
+- Las posiciones del catálogo son pistas, no autoridad: el servidor verifica el ID;
+  si la posición quedó vieja o es incorrecta, busca el producto real en la base.
+- Se mantiene el mismo motor de precios, reventa, reservas, señas, stock y cajas.
+- Se agrupan consultas y escrituras en menos viajes a la base. Snapshot, venta,
+  movimientos, stock, cobro, registro idempotente y auditoría son una transacción.
+- Se conserva el bloqueo entre escritores. No se ganan milisegundos sacrificando
+  consistencia, autorizaciones o protección de reintentos.
+- Primer envío: POST idempotente directo, sin consulta previa redundante.
+  Recuperación de un intento previo: consulta primero; mantiene el mismo UUID.
+- Respuesta compacta actualiza los artículos confirmados sin borrar los demás.
+  No se marca todo el catálogo como sincronizado si faltaron cambios de otras cajas.
+  Se descartan respuestas antiguas; el resto se actualiza con la consulta periódica
+  fuera del momento de confirmación. El cobro no espera una descarga completa.
+- Clientes antiguos conservan el contrato completo anterior. No hubo migración de
+  base ni cambio de formato que impida restaurar las copias existentes.
+
+INVARIANTES COMPROBADAS
+- 18 ventas distintas en navegador; ninguna perdida ni duplicada.
+- Existencias verificadas en los 5.000 artículos contra las cantidades vendidas.
+- Cobros de efectivo: $13.560 en total, iguales a las ventas; 3 ventas por cajero,
+  cada una asociada a su sesión. Ventas previas y compras/pagos/cheques conservados.
+- En la prueba de procesos: 6 ventas simultáneas y un reintento doble generan sólo
+  7 ventas, 7 movimientos y el efectivo exacto. Stock del producto: disminución 7.
+- Pedido de varias líneas con seña: descuenta sólo el saldo, consume reserva una
+  vez y conserva la seña aplicada a la venta.
+- Se forzó un error de auditoría al guardar: no queda venta, movimiento, cobro ni
+  recibo idempotente parcial. Reintentar después confirma una sola venta.
+- Carrito grande de 41 artículos probado por la segunda estrategia de escritura;
+  conserva todos los productos no vendidos.
+- Sesión cerrada, otra empresa, rol no autorizado, precios cambiados, clave de
+  operación reutilizada y referencias de catálogo inválidas no permiten escribir.
+- Pérdida de respuesta después de confirmar, cerrar pestaña y reabrir: una venta,
+  un descuento de stock. Se conservan pruebas de 408/429 y rechazo definitivo.
+- 21 pruebas de servidor, reglas existentes, outbox/sincronización y QA adversarial
+  aprobados. Recorrido de 17 pantallas a tres anchos y recuperación en navegador.
+
+LÍMITES DE LA MEDICIÓN
+QA usa la base aislada obal_qa. No se crearon ventas ni usuarios de prueba en el
+sitio publicado. Esta carga usa 5.000 artículos con historial acotado; no representa
+5.000 fotos pesadas ni años de ventas. Red, equipos, crecimiento del historial y
+servicios fiscales requieren medición en el local antes del arranque definitivo.
+El estado principal aún usa JSON y bloqueo global; la mejora reduce el tramo de
+confirmación, no acredita capacidad ilimitada. No prometer siempre menos de un
+segundo ante seis confirmaciones exactamente simultáneas.
+
+REPRODUCIR
+npm test
+npm run test:load
+npm run test:load:browser
+Nunca ejecutar suites destructivas contra .env de producción. Los scripts usan
+.env.qa y verifican el nombre de base. Resultados: qa/speed-final-*-2026-11-22.txt,
+qa/fast-six-browser-final.txt y qa/fast-state-sync.txt.

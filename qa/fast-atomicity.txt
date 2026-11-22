@@ -1,0 +1,10 @@
+✔ Sparse checkout: multitem order, deposit, stale/wrong hints, stock and unrelated products preserved (3232.417667ms)
+✔ Failure writing audit rolls back sale, stock, cash and receipt; retry commits once (947.676458ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4756.56625

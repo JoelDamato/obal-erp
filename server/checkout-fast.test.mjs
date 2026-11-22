@@ -1,0 +1,30 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {randomUUID} from 'node:crypto';
+import {pool,tx} from './db.mjs';import {readState} from './store.mjs';import {command} from './commands.mjs';
+const id='fast-'+randomUUID(),actor={id,name:'QA fast checkout',role:'Dirección',companies:['Obal']},company='Obal';let original;
+const form=fields=>({$form:true,fields});
+const run=async(action,args=[],context={},extra={})=>command(actor,{requestId:randomUUID(),revision:(await readState()).revision,company,action,args,context,...extra});
+test.before(async()=>{original=await readState();await pool.query("INSERT INTO obal_members(user_id,role,companies) VALUES($1,'Dirección',$2)",[id,JSON.stringify([company])]);await run('openCashSession',[form({terminal:'__personal__',opening:'0'})]);});
+test('Sparse checkout: multitem order, deposit, stale/wrong hints, stock and unrelated products preserved',async()=>{
+ const orderOut=await run('saveCustomerOrder',[form({client:'QA cliente',clientId:'final',channel:'Boxes'})],{customerDraft:{lines:[{id:2,qty:1},{id:3,qty:1}]}});const order=orderOut.payload.customerOrders.find(o=>o.createdById===id);
+ await run('saveDeposit',[form({requestId:randomUUID(),reference:randomUUID(),confirmed:'on'}),order.id]);
+ const before=await readState(),products=before.payload.products,expectedTotal=products.find(p=>p.id===2).prices[0]+products.find(p=>p.id===3).prices[0],deposit=before.payload.customerPayments.find(p=>p.orderId===order.id).amount;
+ const cmd={requestId:randomUUID(),revision:before.revision,company,action:'checkout',responseMode:'delta',expectedTotal,args:[form({terminal:'Caja personal · '+id,payment:'Efectivo'})],context:{cart:[{id:2,units:1},{id:3,units:1}],productPositions:[{id:2,index:999999},{id:3,index:0}],saleClient:'final',activeOrder:order.id,fiscalDraft:{type:'Ticket demo'}}};
+ const out=await command(actor,cmd);assert.equal(out.partialProducts,true);assert.equal(out.payload.products.length,2);const after=await readState(),sale=after.payload.sales.find(s=>s.id===out.saleId);assert.equal(sale.cash,expectedTotal-deposit);assert.equal(sale.advanceApplied,deposit);assert.equal(sale.total,expectedTotal);
+ for(const p of products){const next=after.payload.products.find(x=>x.id===p.id);if([2,3].includes(p.id)){assert.equal(next.stock[company],p.stock[company]-1);assert.equal(next.reserved[company],p.reserved[company]-1)}else assert.deepEqual(next,p)}
+ assert.equal(after.payload.customerOrders.find(o=>o.id===order.id).state,'Vendido');assert.equal(after.payload.customerPayments.find(p=>p.orderId===order.id).appliedSaleId,sale.id);
+ const replay=await command(actor,cmd);assert.equal(replay.saleId,out.saleId);assert.equal((await readState()).revision,after.revision);
+ await assert.rejects(command(actor,{...cmd,requestId:randomUUID()}),e=>e.status>=400);assert.equal((await readState()).revision,after.revision);
+});
+test('Failure writing audit rolls back sale, stock, cash and receipt; retry commits once',async()=>{
+ const before=await readState(),p=before.payload.products.find(p=>p.id===2),requestId=randomUUID();const cmd={requestId,revision:before.revision,company,action:'checkout',responseMode:'delta',expectedTotal:p.prices[0],args:[form({terminal:'Caja personal · '+id,payment:'Efectivo'})],context:{cart:[{id:2,units:1}],saleClient:'final',activeOrder:null,fiscalDraft:{type:'Ticket demo'}}};
+ await pool.query(`ALTER TABLE obal_access_audit ADD CONSTRAINT qa_fast_rollback CHECK ((detail->>'requestId') IS DISTINCT FROM '${requestId}') NOT VALID`);
+ try{await assert.rejects(command(actor,cmd),e=>e.code==='23514');assert.deepEqual(await readState(),before);assert.equal((await pool.query('SELECT 1 FROM obal_commands WHERE request_id=$1',[requestId])).rowCount,0);}finally{await pool.query('ALTER TABLE obal_access_audit DROP CONSTRAINT qa_fast_rollback')}
+ const results=await Promise.all([command(actor,cmd),command(actor,cmd)]);assert.equal(results[0].saleId,results[1].saleId);const after=await readState();assert.equal(after.payload.sales.length,before.payload.sales.length+1);assert.equal(after.payload.products.find(p=>p.id===2).stock.Obal,p.stock.Obal-1);
+});
+test('Large carts use the bulk patch without dropping catalog products; invalid hints rejected',async()=>{
+ await tx(async c=>{await c.query('SELECT pg_advisory_xact_lock(7311801)');const d=(await c.query("SELECT payload FROM obal_state WHERE id='main' FOR UPDATE")).rows[0].payload,p=d.products.find(p=>p.id===2);for(let i=0;i<41;i++)d.products.push({...structuredClone(p),id:'BULK-'+i,code:'BULK-'+i,barcode:undefined,barcodes:[]});await c.query("UPDATE obal_state SET payload=$1,revision=revision+1 WHERE id='main'",[d]);});
+ const before=await readState(),ps=before.payload.products.filter(p=>String(p.id).startsWith('BULK-')),cmd={requestId:randomUUID(),revision:before.revision,company,action:'checkout',responseMode:'delta',expectedTotal:ps.reduce((n,p)=>n+p.prices[0],0),args:[form({terminal:'Caja personal · '+id,payment:'Efectivo'})],context:{cart:ps.map(p=>({id:p.id,units:1})),saleClient:'final',activeOrder:null,fiscalDraft:{type:'Ticket demo'}}};
+ await assert.rejects(command(actor,{...cmd,context:{...cmd.context,productPositions:{bad:true}}}),e=>e.status===422);assert.equal((await readState()).revision,before.revision);
+ const result=await command(actor,cmd);assert.equal(result.payload.products.length,41);const after=await readState();assert.equal(after.payload.products.length,before.payload.products.length);for(const p of before.payload.products){const n=after.payload.products.find(x=>x.id===p.id);if(String(p.id).startsWith('BULK-'))assert.equal(n.stock.Obal,p.stock.Obal-1);else assert.deepEqual(n,p)}
+});
+test.after(async()=>{await tx(async c=>{await c.query('SELECT pg_advisory_xact_lock(7311801)');if(original)await c.query("UPDATE obal_state SET payload=$1,revision=revision+1 WHERE id='main'",[original.payload]);await c.query('UPDATE obal_members SET active=false WHERE user_id=$1',[id]);});await pool.end()});

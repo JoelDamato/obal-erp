@@ -11,5 +11,5 @@ if(!connection.hostname.endsWith('.neon.tech'))throw Error('La conexión debe ap
 for(const key of ['sslmode','sslcert','sslkey','sslrootcert','channel_binding'])connection.searchParams.delete(key);
 export const pool=new pg.Pool({connectionString:connection.toString(),ssl:{rejectUnauthorized:true},max:5,connectionTimeoutMillis:10000,idleTimeoutMillis:10000,statement_timeout:10000});
 pool.on('error',()=>console.error('Conexión DB interrumpida; el próximo intento abrirá otra conexión.'));
-export async function tx(fn){const c=await pool.connect();try{await c.query('BEGIN');await c.query("SET LOCAL lock_timeout='5s'");const result=await fn(c);await c.query('COMMIT');return result}catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}}
+export async function tx(fn){const c=await pool.connect();try{await c.query("BEGIN; SET LOCAL lock_timeout='5s'");const result=await fn(c);await c.query('COMMIT');return result}catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}}
 export class AppError extends Error{constructor(status,code,message){super(message);Object.assign(this,{status,code})}}

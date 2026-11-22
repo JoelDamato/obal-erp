@@ -15,7 +15,7 @@ try{
 // Exercise the exact browser recovery function with a transient proxy response.
 const {readFileSync}=await import('node:fs');const vm=await import('node:vm');
 const source=readFileSync(new URL('../dist/backend.js',import.meta.url),'utf8');
-const send=source.slice(source.indexOf(' async function sendLocked()'),source.indexOf('\n const mutations='));
+const send=source.slice(source.indexOf(' async function sendLocked('),source.indexOf('\n const mutations='));
 for(const status of [400,401,403,404,408,409,422,429]){
  const removed=[],stored=new Map();const command={requestId:'persisted-sale',action:'checkout'};
  const ctx={pending:command,busy:false,recoveryBlocked:false,boot:{user:{id:'qa'}},pendingKey:'key',draftKey:'draft',document:{querySelectorAll:()=>[]},notice(){},request:async path=>{if(path.startsWith('/api/commands/'))throw Object.assign(Error('Temporary proxy failure'),{status});return {}},accept(){},outbox:{remove:id=>removed.push(id),list:()=>[]},localStorage:{setItem:(k,v)=>stored.set(k,v)},sessionStorage:{removeItem(){}},toast(){},repriceCart(){},render(){},JSON,console};vm.createContext(ctx);vm.runInContext(send,ctx);await vm.runInContext('sendLocked()',ctx);assert.equal(ctx.pending,command);assert.equal(removed.length,0);console.log('PASS recovery GET',status,'retains original command');

@@ -1,0 +1,3 @@
+Browser admin: 17 views x 3 widths; invite and revoke UI
+Browser recovery: response lost after commit + closed tab + reopen = one sale, one stock decrement
+PASS browser UI, roles, responsive screens and durable recovery
