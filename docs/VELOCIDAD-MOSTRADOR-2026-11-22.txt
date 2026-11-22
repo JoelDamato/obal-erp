@@ -72,3 +72,9 @@ npm run test:load:browser
 Nunca ejecutar suites destructivas contra .env de producción. Los scripts usan
 .env.qa y verifican el nombre de base. Resultados: qa/speed-final-*-2026-11-22.txt,
 qa/fast-six-browser-final.txt y qa/fast-state-sync.txt.
+
+PUBLICACIÓN
+Publicado y verificado en https://obal.scalo.tech. Código 877b537, deployment
+dpl_6mdyQtxKwpiCJkshkgdxeWVGKP96. Login/logout y navegación final aprobados;
+se conservaron 8 productos, 4 ventas y sólo Scalo activo. Servidor local reiniciado
+en localhost:8765 con la misma implementación.

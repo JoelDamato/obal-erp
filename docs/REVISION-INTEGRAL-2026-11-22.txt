@@ -160,3 +160,8 @@ https://obal.scalo.tech · deployment dpl_65LLJBBvYY4UViAkoUEsfBY3ApMZ.
 Código publicado: fb3263a. Login/logout Scalo, menú móvil, vista, catálogo sin
 desborde, ausencia de snapshot persistido en navegador y descarga del checklist
 verificados. Se conservaron 8 productos, 4 ventas y sólo Scalo activo.
+
+ACTUALIZACIÓN POSTERIOR DE VELOCIDAD
+El máximo de 9,5 segundos fue mejorado: última prueba comparable 3,5 segundos;
+en navegador con seis cajas abiertas, 0,64–2,27 segundos en 18 ventas verificadas.
+Ver docs/VELOCIDAD-MOSTRADOR-2026-11-22.txt para condiciones, límites y publicación.
