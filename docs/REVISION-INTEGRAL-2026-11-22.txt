@@ -154,3 +154,9 @@ Se conserva el pendiente de rendimiento: todavía no alcanza para afirmar respue
 inmediata de todas las cajas. 18 pruebas de servidor aprobadas, más reglas y outbox;
 7 escenarios cotidianos y 14 escenarios extremos aprobados; 17 pantallas a tres
 anchos y alta rápida en navegador sin errores JavaScript.
+
+PUBLICACIÓN VERIFICADA
+https://obal.scalo.tech · deployment dpl_65LLJBBvYY4UViAkoUEsfBY3ApMZ.
+Código publicado: fb3263a. Login/logout Scalo, menú móvil, vista, catálogo sin
+desborde, ausencia de snapshot persistido en navegador y descarga del checklist
+verificados. Se conservaron 8 productos, 4 ventas y sólo Scalo activo.
