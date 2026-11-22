@@ -1,0 +1,60 @@
+OBAL × SCALO — CIERRE DE CAJA DE UN USUARIO SUSPENDIDO
+22 de noviembre de 2026
+
+CÓMO USARLO
+1. Entrar con Dirección, Administración o Coordinación. Seleccionar la empresa y
+   una vista operativa; Central conserva su uso de consulta.
+2. Ir a Cajas y turnos → Cajas de usuarios suspendidos → Solicitar cierre excepcional.
+3. Contar el efectivo que quedó, ingresar el importe, motivo obligatorio y, si
+   corresponde, la referencia del arqueo/sobre. No se precarga un importe esperado.
+4. Registrar la solicitud. La caja queda bloqueada para nuevas ventas mientras
+   espera revisión. El acceso del cajero continúa suspendido.
+5. Otra cuenta activa de Dirección o Coordinación entra a Revisar cierre. Ve conteo,
+   saldo esperado, diferencia, solicitante y motivo. Autoriza o rechaza con su propio
+   motivo obligatorio. El solicitante no puede autorizar ni rechazar su solicitud.
+6. Al autorizar, se conserva el arqueo de cierre y se libera la caja compartida para
+   otra apertura. Una caja personal mantiene su titular: no se transfiere a otro
+   usuario por cerrar el turno.
+7. Lote / informe e Historial de cierre muestran el detalle y sus responsables.
+
+REGISTRO CONSERVADO
+- Cuenta suspendida y sesión original; empresa y terminal.
+- Solicitante: nombre, ID de cuenta, rol, fecha, efectivo contado, motivo y referencia.
+- Efectivo esperado al contar, efectivo esperado al aprobar y diferencia.
+- Revisor independiente: nombre, ID, rol, fecha, decisión y motivo.
+- Solicitudes previas pendientes que fueron reemplazadas, con motivo y vínculo al
+  nuevo pedido. Se conservan; no se borran ni se ejecutan sus retiros pendientes.
+- Rechazos y nuevos conteos; auditoría del servidor por operación e identificador.
+- Arqueo aprobado inmutable ante correcciones posteriores: se muestran ajustes
+  posteriores por separado, como en los cierres normales.
+
+CONTROLES
+- El servidor verifica que el titular siga suspendido al solicitar y autorizar.
+- No hay ninguna reactivación de cuenta ni cambio de contraseña en este circuito.
+- No modifica ventas, stock, cobros, facturación o pagos a proveedores; no suma los
+  retiros otra vez ni inventa un egreso por cerrar.
+- Si cambia el saldo después del conteo, no se autoriza ese arqueo: se rechaza y
+  se solicita uno nuevo. El motivo queda registrado.
+- Rechazar no libera la caja ni reactiva al cajero; permite registrar nuevo conteo.
+- Una solicitud pendiente no puede sobreescribirse con otro conteo. Los reintentos
+  del mismo comando no duplican solicitudes, cierres ni movimientos.
+- No se permite el cierre de otra empresa, autoaprobación ni usar la aprobación
+  ordinaria para saltar los controles de una solicitud excepcional.
+
+USUARIOS
+Se necesitan dos cuentas activas autorizadas: quien solicita y quien revisa,
+además de la cuenta suspendida titular del turno. Se mantiene sólo Scalo activo
+en publicación, por decisión de Joel. No se crearon usuarios adicionales.
+El alta real continúa disponible en Usuarios, mediante invitación de Dirección.
+
+VALIDACIÓN
+Pruebas en base aislada QA: usuario activo rechazado, usuario suspendido bloqueado,
+permiso/empresa, conteos inválidos, motivo vacío, retiro ya autorizado y retiro
+pendiente, reemplazo trazable, solicitud repetida, autoaprobación, aprobación con
+motivo, cierre con diferencia, rechazo, saldo modificado y nuevo conteo.
+Se comprobó que una caja compartida se puede abrir de nuevo después de cerrar;
+el usuario original sigue inactivo. Las ventas, existencias y cobros se conservan.
+Navegador: tres cuentas de QA, suspensión con sesión iniciada, solicitud sin importe
+precargado, autoaprobación bloqueada, segunda cuenta, informe, historial y móvil.
+Pruebas Node 24 y regresión general. Ningún escenario crea usuarios o movimientos
+de prueba en producción.

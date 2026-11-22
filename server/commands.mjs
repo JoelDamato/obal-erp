@@ -1,3 +1,4 @@
+import {prepareExceptionalCash} from './cash-exceptional.mjs';
 import {checkoutFast} from './checkout-fast.mjs';
 import {prepareStation} from './stations.mjs';
 import {createHash} from 'node:crypto';
@@ -30,6 +31,7 @@ async function applyCommand(actor,input){
   if(cmd.revision!==old.revision&&!concurrent.has(cmd.action))throw new AppError(409,'STALE_EDIT','Los datos cambiaron. Actualizá y revisá esta edición; no se sobrescribió ningún dato.');
   // Requests use stable IDs. Legacy index-based edits are allowed only at the exact revision.
   if(cmd.action==='linkSaleInvoice'){const id=cmd.args[1];if((await c.query("SELECT 1 FROM obal_fiscal_jobs WHERE company=$1 AND sale_id=$2 AND status IN ('unknown','processing')",[cmd.company,id])).rowCount)throw new AppError(409,'MUST_RECONCILE','Consultá el resultado fiscal antes de vincular otra referencia');}
+  await prepareExceptionalCash(c,actor,old.payload,cmd);
   const working=structuredClone(old.payload);prepareStation(actor,membership,working,cmd);let result;try{result=await execute(working,actor,cmd)}catch(e){if(e.status)throw e;throw new AppError(422,'INVALID_OPERATION','Revisá los datos y el estado de la operación. No se aplicaron cambios.')}validateState(result.payload);
   for(const [key,rows]of Object.entries(old.payload)){if(!Array.isArray(rows))continue;const inaccessible=rows.filter(r=>r?.company&&!actor.companies.includes(r.company));const updated=result.payload[key];for(const r of inaccessible)if(!updated?.some(n=>JSON.stringify(n)===JSON.stringify(r)))throw new AppError(403,'COMPANY_FORBIDDEN','No se permiten cambios en otra empresa');}
   const authorized=(await c.query("SELECT sale_id,company,response FROM obal_fiscal_jobs WHERE status='authorized' AND environment='simulation'")).rows;for(const j of authorized){const sale=result.payload.sales.find(s=>s.id===j.sale_id&&s.company===j.company);if(sale){sale.invoiceReference=j.response.reference;sale.documentStatus='invoiced'}}

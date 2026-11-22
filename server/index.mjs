@@ -1,3 +1,4 @@
+import {suspendedCashSessions} from './cash-exceptional.mjs';
 import {assignStation} from './stations.mjs';
 import http from 'node:http';
 import {gzipSync} from 'node:zlib';
@@ -43,6 +44,7 @@ export default async function handler(req,res){try{
   if(!ui&&!ia)throw new AppError(401,'AUTH_REQUIRED','Sesión local o token requerido');
   if(!['GET','HEAD'].includes(req.method)&&ui&&req.headers['x-obal-request']!=='1')throw new AppError(403,'CSRF','Solicitud no autorizada');
   if(path.startsWith('/api/commands/')&&req.method==='GET'&&ui){const id=path.slice('/api/commands/'.length);if(!/^[0-9a-f-]{36}$/i.test(id))throw new AppError(422,'INVALID_ID','Identificador inválido');const receipt=(await pool.query('SELECT result FROM obal_commands WHERE request_id=$1 AND actor_id=$2',[id,actor.id])).rows[0];return json(res,200,receipt?{...receipt.result,confirmed:true,...projectState(await readState(),actor)}:{confirmed:false});}
+  if(path==='/api/cash/suspended'&&req.method==='GET'&&ui)return json(res,200,await suspendedCashSessions(actor,url.searchParams.get('company')));
   if(path==='/api/access/station'&&req.method==='POST'&&ui)return json(res,200,await assignStation(actor,await body(req)));
   if(path==='/api/access/update'&&req.method==='POST'&&ui)return json(res,200,await updateMember(actor,await body(req)));
   if(path==='/api/access/recovery'&&req.method==='POST'&&ui)return json(res,200,await recoveryLink(actor,await body(req)));

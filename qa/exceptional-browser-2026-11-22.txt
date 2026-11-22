@@ -1,0 +1,1 @@
+PASS exceptional browser: suspended session denied; blank physical count; self-approval blocked; second account approves; report/difference/history and mobile; owner remains inactive; no sales/stock changes.
