@@ -1,0 +1,14 @@
+PASS invalid mass percent rejected -200
+PASS invalid mass percent rejected 1e+308
+PASS recovery GET 400 retains original command
+PASS recovery GET 401 retains original command
+PASS recovery GET 403 retains original command
+PASS recovery GET 404 retains original command
+PASS recovery GET 408 retains original command
+PASS recovery GET 409 retains original command
+PASS recovery GET 422 retains original command
+PASS recovery GET 429 retains original command
+PASS write status 408 retains pending command
+PASS write status 429 retains pending command
+PASS write status 503 retains pending command
+PASS write status 422 records definitive rejection

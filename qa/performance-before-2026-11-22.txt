@@ -1,0 +1,4 @@
+{"path":"/api/session","samples":15,"p50ms":130,"p95ms":146,"bytes":1252}
+{"path":"/api/state?since=132","samples":15,"p50ms":396,"p95ms":439,"bytes":33}
+{"path":"/api/state","samples":15,"p50ms":409,"p95ms":437,"bytes":36136}
+{"path":"/pos-tools.js","samples":15,"p50ms":153,"p95ms":204,"bytes":7764}

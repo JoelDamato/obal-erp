@@ -3,7 +3,7 @@ import {pool,tx,AppError} from './db.mjs';
 export function validateState(s){
  if(!s||typeof s!=='object'||!['products','sales','orders','receipts','movements','audit'].every(k=>Array.isArray(s[k])))throw new AppError(422,'INVALID_STATE','Estructura de datos inválida');
  for(const k of ['products','sales','orders']){const ids=new Set();for(const r of s[k]){if(r.id==null||ids.has(String(r.id)))throw new AppError(422,'DUPLICATE_ID','Identificadores duplicados en '+k);ids.add(String(r.id))}}
- for(const p of s.products){if(!p.stock||Object.values(p.stock).some(n=>typeof n!=='number'||!Number.isFinite(n)))throw new AppError(422,'INVALID_STOCK','Stock inválido');}
+ const codes=new Map();for(const p of s.products){for(const code of [p.code,p.barcode,...(p.barcodes||[])].filter(Boolean)){if(typeof code!=='string'||codes.has(code)&&codes.get(code)!==p.id)throw new AppError(422,'DUPLICATE_BARCODE','Código compartido por varios artículos');codes.set(code,p.id)}if(!Array.isArray(p.prices)||p.prices.length!==4||p.prices.some(n=>typeof n!=='number'||!Number.isFinite(n)||n<0))throw new AppError(422,'INVALID_PRICES','Listas de precios inválidas');if(!p.stock||Object.values(p.stock).some(n=>typeof n!=='number'||!Number.isFinite(n)))throw new AppError(422,'INVALID_STOCK','Stock inválido');}
  for(const sale of s.sales){if(!Number.isFinite(sale.total)||sale.total<0||!['Obal','Villa Allende'].includes(sale.company))throw new AppError(422,'INVALID_SALE','Venta inválida')}
 }
 export async function readState(){const r=await pool.query("SELECT revision,payload FROM obal_state WHERE id='main'");return r.rows[0]||{revision:0,payload:null}}

@@ -1,0 +1,1 @@
+PASS: alta rápida proveedor conserva ficha y selección; 17 pantallas en escritorio/390/360 sin desborde; centavos visibles; sin errores JS.

@@ -8,7 +8,7 @@
     "db:migrate": "node scripts/migrate.mjs",
     "db:check": "node scripts/db-check.mjs",
     "db:backup": "node scripts/backup.mjs",
-    "test": "npm run test:rules && npm run test:outbox && npm run test:server",
+    "test": "npm run test:rules && npm run test:outbox && npm run test:server && npm run test:adversarial",
     "db:migrate:auth": "node scripts/migrate-auth.mjs",
     "access:scalo": "node scripts/provision-scalo.mjs",
     "test:rules": "node verify.cjs && node verify-operations.cjs && node verify-adversarial.cjs && node verify-next.cjs",
@@ -17,7 +17,8 @@
     "test:outbox": "node --test qa/outbox.test.cjs",
     "test:browser": "node --env-file=.env.qa qa/browser.mjs",
     "db:migrate:stations": "node scripts/migrate-stations.mjs",
-    "test:pos": "node --env-file=.env.qa qa/pos-browser.mjs"
+    "test:pos": "node --env-file=.env.qa qa/pos-browser.mjs",
+    "test:adversarial": "node qa/daily-adversarial.cjs && node --env-file=.env.qa qa/extreme-adversarial.mjs"
   },
   "engines": {
     "node": "24.x"

@@ -26,6 +26,9 @@ const allowedOrigins=process.env.VERCEL?[new URL(appURL).origin]:['http://localh
 const allowedHosts=allowedOrigins.map(x=>new URL(x).host);
 if(process.env.VERCEL_URL)allowedHosts.push(process.env.VERCEL_URL);
 export default async function handler(req,res){try{
+ res.setHeader('X-Frame-Options','DENY');
+ res.setHeader('Referrer-Policy','same-origin');
+ res.setHeader('X-Content-Type-Options','nosniff');
  res.obalAcceptGzip=/\bgzip\b/.test(req.headers['accept-encoding']||'');
  if(!allowedHosts.includes(req.headers.host))throw new AppError(403,'HOST_DENIED','Host no autorizado');
  const url=new URL(req.url,appURL),path=url.pathname;
@@ -33,7 +36,7 @@ export default async function handler(req,res){try{
  if(path.startsWith('/api/auth/')){req.headers['x-obal-client-ip']=(process.env.VERCEL?req.headers['x-vercel-forwarded-for']:req.socket?.remoteAddress)||'unknown';if(!['/api/auth/sign-in/email','/api/auth/sign-out','/api/auth/get-session','/api/auth/change-password'].includes(path))throw new AppError(403,'DISABLED','Alta pública deshabilitada');return await authHandler(req,res);}
  if(path==='/api/access/activate'&&req.method==='POST'){await rateLimit('activate:'+((process.env.VERCEL?req.headers['x-vercel-forwarded-for']:req.socket?.remoteAddress)||'unknown'));return json(res,200,await activate(await body(req)));}
  if(path==='/api/cron/maintenance'&&req.method==='GET'){if(!process.env.CRON_SECRET||!safeEqual(req.headers.authorization,'Bearer '+process.env.CRON_SECRET))throw new AppError(401,'AUTH_REQUIRED','Acceso no autorizado');const maintenance=await maintain({force:true});const backup=process.env.BLOB_STORE_ID?await cloudBackup():{configured:false};return json(res,200,{...maintenance,backup});}
- const actor=await principal(req);
+ const actor=path.startsWith('/api/')?await principal(req):null;
  if(path==='/api/session'&&req.method==='GET'){permit(actor);return json(res,200,{user:actor,commands:Object.keys(commandRoles).filter(k=>commandRoles[k].includes(actor.role)),mode:'development',project:process.env.OBAL_PROJECT,database:'Neon Postgres · São Paulo',fiscal:'simulation'});}
  if(path.startsWith('/api/')){
   const ui=!!actor,ia=safeEqual(req.headers.authorization,'Bearer '+process.env.OBAL_IA_TOKEN);
@@ -67,10 +70,12 @@ export default async function handler(req,res){try{
   throw new AppError(404,'NOT_FOUND','Operación no disponible');
  }
  if(!['GET','HEAD'].includes(req.method))throw new AppError(405,'METHOD','Método no permitido');
- const base=resolve(root,'dist'),file=resolve(base,'.'+decodeURIComponent(path==='/'?'/index.html':path));
+ let decoded;try{decoded=decodeURIComponent(path==='/'?'/index.html':path)}catch{throw new AppError(400,'INVALID_PATH','Dirección inválida')}
+ if(decoded.includes('\0'))throw new AppError(400,'INVALID_PATH','Dirección inválida');
+ const base=resolve(root,'dist'),file=resolve(base,'.'+decoded);
  if(!file.startsWith(base+sep)||path.split('/').some(s=>s.startsWith('.')))throw new AppError(404,'NOT_FOUND','Archivo no disponible');
  const resolved=await realpath(file);if(!resolved.startsWith(base+sep))throw new AppError(404,'NOT_FOUND','Archivo no disponible');
- const types={'.txt':'text/plain; charset=utf-8','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon'};
+ const types={'.txt':'text/plain; charset=utf-8','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon','.ttf':'font/ttf','.woff2':'font/woff2'};
  if(!types[extname(file)])throw new AppError(404,'NOT_FOUND','Archivo no disponible');
  const data=await readFile(resolved);res.writeHead(200,{'Content-Type':types[extname(file)],'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin'});res.end(req.method==='HEAD'?undefined:data);
  }catch(e){const status=e.status||(e.code==='ENOENT'?404:503);json(res,status,{code:e.code||'UNAVAILABLE',message:e.status?e.message:status===404?'Archivo no encontrado':'No se pudo confirmar con el servidor. Conservá el borrador y reintentá la misma operación.'});if(status===503)console.error('OBAL solicitud no completada:',e.code||e.name)}

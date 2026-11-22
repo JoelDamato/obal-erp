@@ -1,0 +1,30 @@
+[
+  {
+    "name": "Efectivo corregido a transferencia exige acreditacion nueva",
+    "status": "PASS"
+  },
+  {
+    "name": "Transferencia sin verificar corregida a efectivo queda cobrada",
+    "status": "PASS"
+  },
+  {
+    "name": "Reporte mensual de OBAL no incluye pendientes de Facturas2",
+    "status": "PASS"
+  },
+  {
+    "name": "Venta de fin de mes se imputa al mes de Argentina",
+    "status": "PASS"
+  },
+  {
+    "name": "Importes de mostrador conservan centavos visibles",
+    "status": "PASS"
+  },
+  {
+    "name": "Transferencia futura al proveedor no cancela deuda hoy",
+    "status": "PASS"
+  },
+  {
+    "name": "Editar SKU no puede colisionar con codigo de lector de otro articulo",
+    "status": "PASS"
+  }
+]

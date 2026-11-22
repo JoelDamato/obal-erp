@@ -1,0 +1,150 @@
+OBAL × SCALO — REVISIÓN INTEGRAL Y QA ADVERSARIAL
+22 de noviembre de 2026
+
+ALCANCE Y EVIDENCIA
+Cruce del backlog local y registros de reuniones del 5, 10 y 11 de noviembre,
+transcripción disponible del 10/11, notas anteriores y entregas del 18 al 21/11.
+No se volvió a consultar Timeless o Notion en vivo. Sus registros locales son
+antecedentes, no prueba de que se haya cerrado cada tarea remota.
+Se revisaron implementación, middleware HTTP, autorización, comandos, persistencia,
+recuperación y circuitos. Dos agentes hicieron QA cotidiano y extraordinario;
+los fallos se reprodujeron y corrigieron en el proyecto. Las mutaciones se probaron
+con datos aislados en obal_qa; producción sólo se consultó para compatibilidad.
+Este informe actualiza el estado, no amplía el alcance negociado.
+
+CORREGIDO EN ESTA REVISIÓN
+1. Corregir efectivo a transferencia/QR exige nueva acreditación. Volver a efectivo
+   deja el cobro confirmado; se conserva la acreditación anterior en el historial.
+2. Control mensual y su exportación respetan OBAL / Facturas 2 / Central. Las señas
+   se clasifican por la venta vinculada; sin venta quedan pendientes. Egresos
+   generales sin clasificación documental se totalizan únicamente en Central.
+3. Ventas y señas se imputan al mes de Argentina, no al mes de su timestamp UTC.
+4. Los importes muestran centavos: cobrar 560,50 no debe verse como 561.
+5. Transferencias/efectivo futuros o con fecha inexistente no cancelan deuda hoy.
+6. Alta rápida de proveedor/rubro/material/marca envía el valor al servidor y
+   conserva la ficha en edición. No permite claves arbitrarias de catálogo.
+7. Cambiar el SKU no puede colisionar con un código adicional del lector.
+   Validación general protege también cargas que terminen con códigos duplicados.
+8. La aprobación masiva valida porcentaje y productos en servidor. Se rechazan
+   listas con valores negativos, no numéricos o infinitos.
+9. Un error al CONSULTAR una operación incierta no la descarta. HTTP 408/429 o
+   pérdida de conexión conservan el identificador; sólo el rechazo definitivo
+   del envío se registra como rechazo. Se evita habilitar una segunda venta por
+   interpretar una caída de consulta como prueba de que la primera no se guardó.
+10. Cambiar rol/empresas con caja abierta requiere cerrar y aprobar primero.
+    La suspensión urgente sigue disponible y revoca acceso.
+11. Rutas malformadas responden 400, no falsa caída 503. Fuentes locales disponibles;
+    encabezados anti-iframe y de contenido también en servidor local.
+12. El archivo de pendientes que enlaza Facturación se incluye en la publicación;
+    antes la configuración de empaquetado lo omitía.
+
+VELOCIDAD
+Mediciones desde este equipo hacia QA en Neon; no son latencias certificadas del
+local del cliente ni un benchmark de producción. 15 muestras consecutivas por URL:
+- Sesión: mediana 130 → 128 ms.
+- Consulta sin cambios: mediana 396 → 173 ms.
+- Estado completo con el conjunto pequeño de QA: mediana 409 → 166 ms.
+- Archivo JS servido localmente con sesión: mediana 153 → 1 ms.
+Se evitó autenticar archivos estáticos en el servidor local; en Vercel ya se sirven
+como archivos estáticos. Se evitó abrir transacciones de mantenimiento en cada
+polling dentro del minuto, manteniendo control compartido en base y cron forzado.
+El p95 sin cambios tuvo una muestra de 566 ms después del cambio: no afirmar que
+cada petición tarda la mediana ni que desaparecieron todas las demoras.
+Motor con 5.000 artículos, cinco ejecuciones aisladas: aproximadamente 323–360 ms
+antes y 194–215 ms después de omitir renderizados/guardados de navegador innecesarios
+al inicializar las reglas del servidor. Las reglas de negocio siguen ejecutándose.
+
+RIESGO DE CAPACIDAD QUE SIGUE ABIERTO
+La prueba inicial de seis cajas simultáneas con 5.000 productos confirmó todas las
+ventas sin pérdida ni duplicación, pero tardó de 2,5 a 11,4 segundos por confirmación,
+incluyendo inicio de procesos y transferencia de estado. No confundir corrección
+transaccional con velocidad suficiente de mostrador.
+El estado completo en JSON y el bloqueo global serializan operaciones. Antes del
+arranque real hay que medir desde los equipos del cliente con historial real y
+presupuesto de tiempos acordado. Si no alcanza, separar catálogo, existencias,
+ventas, sesiones y movimientos en tablas/consultas acotadas, con bloqueo por recurso
+manteniendo transacciones e idempotencia. No resolverlo quitando el bloqueo sin
+reemplazar sus garantías. Trabajo técnico de Scalo, no dato del contador.
+
+QUÉ YA NO HAY QUE RELEVAR O DESARROLLAR DESDE CERO
+Cuatro escalas y mejor precio para reventa habilitada; stock/reposición tabulares,
+filtros, mínimos/máximos y proveedor editable; ventas y compras con vinculación de
+factura sin repetir movimientos; cuenta corriente de proveedores y cheques emitidos;
+reservas/señas y pedidos multítem; cajas por usuario, cajas compartidas y boxes;
+autenticación real y permisos; base compartida; respaldo cifrado/restauración;
+endpoint de propuestas IA con aprobación; lector tipo teclado y copia operativa.
+Las notas antiguas que aún dicen “sin base”, “sin autenticación” o “sin pedidos
+multítem” quedaron superadas. No equivalen a pendientes vigentes.
+
+PENDIENTES FUNCIONALES IMPORTANTES
+A. Devoluciones/cambios: hoy se registra el caso. Falta circuito aprobado de
+   devolución parcial, estado físico, reintegro/saldo a favor y documento asociado.
+B. Venta a crédito/cuenta corriente de clientes: cerrar límites, vencimientos,
+   pagos parciales e imputación. Acreditación de transferencia no equivale a esto.
+C. Pedidos: cancelación con seña, seña excedente, reserva vencida con dinero,
+   faltante después de pagar y retiro por terceros. No redefinir 20%/24 h.
+D. Compras: devolución al proveedor y diferencias de factura; políticas reales
+   de promociones, bonificaciones, moneda y referencia comercial vigente.
+E. Depósitos: traslado interno básico existe; despacho/tránsito/recepción,
+   diferencias y origen físico de la salida de caja requieren definición completa.
+F. Finanzas/resultados: flujo diario y real versus proyectado, hoja de trabajo,
+   criterios de costos/utilidad y controles presupuestarios. El control mensual
+   operativo actual no reemplaza la hoja contable ni calcula utilidad neta completa.
+G. Cobros/cheques: segundo medio del mixto, conciliación de QR/transferencias,
+   comisiones reales, cheques de terceros/endosos/rechazos si los usan.
+H. Excepción de caja: suspensión con turno abierto protege el acceso, pero queda
+   pendiente un cierre administrativo auditado sin reactivar al usuario. La caja
+   no se libera silenciosamente ni se inventa un arqueo. Scalo debe implementar
+   el procedimiento una vez fijados responsables y autorización excepcional.
+I. Personal: confirmar planilla y conceptos. Registrar importes liquidados no es
+   un motor completo de liquidación de sueldos.
+J. Indicadores/períodos, redondeo/ofertas, comisión de venta externa, canal/horario
+   de alertas externas y mapa de teclas operativas definitivo siguen por validar.
+   Hoy las alertas son internas. No hay proveedor de pagos nuevo comprometido.
+
+BLOQUEOS DE SALIDA REAL
+- Exportación Flexxus validada, catálogo/equivalencias/listas y saldos de apertura
+  conciliados a una fecha única. Acceso a Flexxus no equivale a migración terminada.
+- Usuarios reales y matriz de autorizaciones. Sólo Scalo está activo por decisión
+  de Joel; no se crearon cuentas definitivas sin sus datos.
+- Contador: matriz fiscal por emisor/receptor, puntos/numeración, impuestos,
+  certificados, comprobantes, contingencia. Después todavía falta implementación
+  y homologación de emisión/consulta/recuperación real. No es sólo pegar credenciales.
+- Hardware: marca/modelo de lector e impresora/controlador; prueba física de papel,
+  conexión, errores y reimpresión. Copia operativa de navegador no es impresión fiscal.
+- Contingencia sin internet, capacitación, corte, convivencia con Flexxus y aceptación.
+  Recuperar un intento no equivale a vender sin conexión.
+- Prueba de carga/historial y resolución del cuello de botella si excede tiempos
+  aceptados para mostrador. Pruebas de software no garantizan ausencia de errores.
+
+PRÓXIMA REUNIÓN: CASOS, NO OTRA DEMOSTRACIÓN DE COLORES
+1. Un ticket devuelto parcialmente: mercadería, dinero, autorización y documento.
+2. Un pedido con seña que se cancela, vence o no puede entregarse completo.
+3. Una venta a crédito y cobro parcial, si efectivamente la usan.
+4. Un traslado con diferencia y una devolución al proveedor.
+5. Un pago mixto y un cheque rechazado/de tercero, si los usan.
+6. Un cierre de caja cuyo cajero ya no está disponible o fue suspendido.
+7. Revisar la hoja de trabajo/calendarios ya enviados antes de pedirlos otra vez.
+8. Acordar padrón/saldos de prueba, responsables, equipos y aceptación del arranque.
+Contador: usar docs/PEDIDOS-DE-INFORMACION.txt para sesión fiscal separada.
+Mantener tres meses de implementación y tres posteriores de pulido, bugs y soporte;
+no absorber funciones nuevas no acordadas bajo el nombre de pulido.
+
+EVIDENCIA REPRODUCIBLE
+qa/daily-adversarial.cjs: casos cotidianos y coherencia monetaria/documental.
+qa/extreme-adversarial.mjs: porcentajes inválidos y recuperación con errores HTTP.
+qa/daily-browser.mjs: alta rápida, ficha preservada, 17 pantallas y móvil.
+qa/http.mjs: sesión, permisos, CSRF, aislamiento, rutas, cron y revocación.
+npm test: reglas, recuperación durable y backend/base.
+server/multiuser.test.mjs: seis procesos y fixture de 5.000 artículos.
+Resultados fechados en qa/*2026-11-22.txt. No ejecutar pruebas destructivas en .env
+por defecto: se usan .env.qa y las barreras de seguridad del propio proyecto.
+
+RESULTADO FINAL DE CARGA
+Después del ajuste del motor: seis confirmaciones simultáneas en 2,4–9,5 segundos
+(2.370 / 3.759 / 5.203 / 6.580 / 7.964 / 9.479 ms). Fixture de 5.000 artículos
+y unos 3,64 MB; sin códigos adicionales repetidos entre artículos ficticios.
+Se conserva el pendiente de rendimiento: todavía no alcanza para afirmar respuesta
+inmediata de todas las cajas. 18 pruebas de servidor aprobadas, más reglas y outbox;
+7 escenarios cotidianos y 14 escenarios extremos aprobados; 17 pantallas a tres
+anchos y alta rápida en navegador sin errores JavaScript.

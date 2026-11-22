@@ -1,0 +1,48 @@
+
+> obal-erp@0.2.0 test:adversarial
+> node qa/daily-adversarial.cjs && node --env-file=.env.qa qa/extreme-adversarial.mjs
+
+[
+  {
+    "name": "Efectivo corregido a transferencia exige acreditacion nueva",
+    "status": "PASS"
+  },
+  {
+    "name": "Transferencia sin verificar corregida a efectivo queda cobrada",
+    "status": "PASS"
+  },
+  {
+    "name": "Reporte mensual de OBAL no incluye pendientes de Facturas2",
+    "status": "PASS"
+  },
+  {
+    "name": "Venta de fin de mes se imputa al mes de Argentina",
+    "status": "PASS"
+  },
+  {
+    "name": "Importes de mostrador conservan centavos visibles",
+    "status": "PASS"
+  },
+  {
+    "name": "Transferencia futura al proveedor no cancela deuda hoy",
+    "status": "PASS"
+  },
+  {
+    "name": "Editar SKU no puede colisionar con codigo de lector de otro articulo",
+    "status": "PASS"
+  }
+]
+PASS invalid mass percent rejected -200
+PASS invalid mass percent rejected 1e+308
+PASS recovery GET 400 retains original command
+PASS recovery GET 401 retains original command
+PASS recovery GET 403 retains original command
+PASS recovery GET 404 retains original command
+PASS recovery GET 408 retains original command
+PASS recovery GET 409 retains original command
+PASS recovery GET 422 retains original command
+PASS recovery GET 429 retains original command
+PASS write status 408 retains pending command
+PASS write status 429 retains pending command
+PASS write status 503 retains pending command
+PASS write status 422 records definitive rejection

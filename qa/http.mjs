@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';import {randomUUID} from 'node:crypto';i
 if(process.env.OBAL_ENVIRONMENT!=='test'||new URL(process.env.DATABASE_URL).pathname!=='/obal_qa')throw Error('Solo QA');
 const base='http://localhost:8787',password='QA-'+randomUUID(),email='http-'+randomUUID()+'@example.test';let id;
 try{
+ for(const path of ['/%E0%A4%A','/%00'])assert.equal((await fetch(base+path)).status,400,path);
+ const font=await fetch(base+'/fonts/Inter.ttf');assert.equal(font.status,200);assert.equal(font.headers.get('content-type'),'font/ttf');
+ assert.equal((await fetch(base+'/login.html')).headers.get('x-frame-options'),'DENY');
  for(const path of ['/api/session','/api/state','/api/access/users'])assert.equal((await fetch(base+path)).status,401,path);
  for(const path of ['/.env','/server/auth.mjs','/private/ACCESO-SCALO.txt'])assert.equal((await fetch(base+path)).status,404,path);
  assert.equal((await fetch(base+'/api/auth/sign-up/email',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).status,403);

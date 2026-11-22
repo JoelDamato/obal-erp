@@ -1,0 +1,85 @@
+
+> obal-erp@0.2.0 test
+> npm run test:rules && npm run test:outbox && npm run test:server
+
+
+> obal-erp@0.2.0 test:rules
+> node verify.cjs && node verify-operations.cjs && node verify-adversarial.cjs && node verify-next.cjs
+
+PASS: all 14 views render; incoming quantities, stock movement, company isolation, local persistence.
+PASS: migration preserves legacy prices; four lists; lowest normalized price across any list; mixed-list sale; variant stock deduction; resale without hard-coded minimum.
+PASS: demand excludes out-of-stock days, skips closed Sundays, excludes overdue receipts, zero need creates no order; enriched views render.
+PASS: usual supplier default; per-company override; grouped purchase orders retain chosen supplier and edited cost without changing stock.
+PASS: unified Stock; bulk creation, preview validation, reserved stock protection, duplicate rejection.
+PASS: next future delivery, formula wait recalculation, supplier switching, company isolation.
+PASS: 5,000-product pagination, full-catalog search and sidebar preference persistence.
+PASS: replenishment limits, filters, manual quantity to order, retained selection and 5,000-row pagination.
+PASS: automatic quantity tiers, accumulated cart, customer resale, shortage trace and incoming quantities, habitual supplier and new views.
+PASS: confirmed pending stock/cash, invoice idempotency, documentary filters, consolidation and duplicate-order guard.
+PASS: new product planning, brand snapshot, forecast persistence, export visibility and review coverage.
+PASS: overview and finance render in all modes; consolidated sales/purchases/payments remain invariant when filtering or linking invoices.
+PASS: partial purchase without invoice moves stock; repeated invoice linking preserves stock/payments; purchase breakdown, filters and company isolation.
+PASS: example totals and documentary breakdown; reload is idempotent; stock net +270.
+PASS: negative stock, automatic pricing, sale/invoice idempotency, payment correction, cashier sessions, independent approval, closing snapshot, cheque replacement/debit, supplier debt, count cutoff, Central/company/role guards, persistence and new views.
+PASS: payment replay, overlapping counts, legacy Central guard, purchasing permissions, integer receipt, invoice linking, fee snapshot, separate operator drafts and covered/overdue cheque debt.
+PASS Central cannot edit stock limits
+PASS Cashier cannot edit stock limits
+PASS Negative reservation rejected
+PASS Repeated mass price approval applies once
+PASS Stale price preview rejected
+PASS Negative purchase quantity rejected
+PASS Repeated purchase submit applies once
+PASS Other company reservation cannot be released
+PASS Other company sale cannot be returned
+PASS Other company order cannot be edited
+PASS async stock adjustment rejects a changed company
+PASS: multiline order, deposit once, final cash net of advance, monthly receipt reconciliation, partial delivery no stock duplicate, reservation expiry and authorized extension, internal transfer invariant, commercial vs historical cost, general expense replay.
+PASS: CSV validation and bonus receipt stock once, effective acquisition cost without repricing.
+
+> obal-erp@0.2.0 test:outbox
+> node --test qa/outbox.test.cjs
+
+✔ closed-tab recovery preserves all command IDs and separates users (1.333125ms)
+✔ storage failure blocks dispatch, corrupted outbox fails closed (0.13425ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 71.695958
+
+> obal-erp@0.2.0 test:server
+> node --env-file=.env.qa --test --test-concurrency=1 server/*.test.mjs
+
+✔ Cash approval uses stable account identity and keeps the closing snapshot (418.846959ms)
+✔ Cloud backup verifies ciphertext before pruning and uses only private access (1122.509458ms)
+✔ Failed cloud verification never prunes existing backups (773.016583ms)
+✔ Fiscal helpers do not hard-code B for a monotributista receiver (0.638625ms)
+Neon verified: write acknowledgement, idempotent replay, conflict rejection, one fiscal job and timeout reconciliation.
+✔ Neon transactions: replay, conflicts, fiscal timeout recovery; isolated QA sale (3363.057041ms)
+✔ Caja projection removes costs recursively and purchasing data without changing authoritative state (483.979084ms)
+2026-11-22T16:17:22.616Z WARN [Better Auth]: Invalid password
+✔ Atomic activation, exact retry, denied public roles, recovery one-time and revoked sessions (6126.762583ms)
+✔ Activation rollback leaves no user/account on membership failure (1278.830208ms)
+✔ Public activation rate limit stored in database (617.593459ms)
+✔ Reservation expiry without browser preserves physical stock, deposits and releases once (488.486334ms)
+✔ IA requires Direction, stale previews blocked, approval atomic and replay does not repeat stock (2335.563917ms)
+✔ Replenishment rejects invalid numeric samples and invalid calendar dates (69.66175ms)
+✔ Backup encryption detects wrong keys/tampering; complete backup restore round-trip on isolated database (2188.76625ms)
+Checkout latency ms (6 simultaneous): [595,1328,1902,2553,3189,3993]
+PASS: six concurrent checkouts, shared product -6, exact replay once, server prices/cost, cashier permissions, company denial, price conflict, closing session blocks sales, exclusive terminal.
+✔ Concurrent cash operations use latest state, exact replay and server permissions (12443.624166ms)
+✔ Personal cash persists, is bound to user, cannot be reassigned during open shift (2427.252959ms)
+✔ Open cash blocks role reassignment but allows urgent suspension (1318.467042ms)
+✔ Box creates identified multitem order, cannot open cash or collect money (2399.119583ms)
+✔ Barcode aliases are validated on server, cannot collide with another SKU (1076.811667ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 40736.348208
