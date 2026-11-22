@@ -14,4 +14,3 @@ server/*.test.mjs
 dist/cambios.html
 dist/guia-reunion.html
 dist/qa-y-proxima-reunion.html
-dist/pendientes-implementacion.txt
