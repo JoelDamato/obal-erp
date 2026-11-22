@@ -38,6 +38,11 @@ CORREGIDO EN ESTA REVISIÓN
 12. El archivo de pendientes que enlaza Facturación se incluye en la publicación;
     antes la configuración de empaquetado lo omitía.
 
+13. Se elimina la copia completa del estado en localStorage durante uso autenticado.
+    El catálogo vive en memoria y en la base. Borradores e intentos conservan su
+    persistencia separada. Se probó el acceso/alta con error de cuota simulado para
+    la copia anterior y recuperación tras perder la respuesta de una venta.
+
 VELOCIDAD
 Mediciones desde este equipo hacia QA en Neon; no son latencias certificadas del
 local del cliente ni un benchmark de producción. 15 muestras consecutivas por URL:
@@ -63,7 +68,8 @@ El estado completo en JSON y el bloqueo global serializan operaciones. Antes del
 arranque real hay que medir desde los equipos del cliente con historial real y
 presupuesto de tiempos acordado. Si no alcanza, separar catálogo, existencias,
 ventas, sesiones y movimientos en tablas/consultas acotadas, con bloqueo por recurso
-manteniendo transacciones e idempotencia. No resolverlo quitando el bloqueo sin
+manteniendo transacciones e idempotencia. También separar fotos/adjuntos del JSON
+operativo antes de cargar un catálogo masivo con imágenes. No resolverlo quitando el bloqueo sin
 reemplazar sus garantías. Trabajo técnico de Scalo, no dato del contador.
 
 QUÉ YA NO HAY QUE RELEVAR O DESARROLLAR DESDE CERO
