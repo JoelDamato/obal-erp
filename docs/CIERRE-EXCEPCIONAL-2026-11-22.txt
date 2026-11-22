@@ -58,3 +58,9 @@ Navegador: tres cuentas de QA, suspensión con sesión iniciada, solicitud sin i
 precargado, autoaprobación bloqueada, segunda cuenta, informe, historial y móvil.
 Pruebas Node 24 y regresión general. Ningún escenario crea usuarios o movimientos
 de prueba en producción.
+
+PUBLICACIÓN VERIFICADA
+https://obal.scalo.tech · código ccbea67 · deployment
+dpl_6qjzdTDGSZvWLHLQQZbbtD8GXgn2. Acceso Scalo, consulta autenticada de sesiones
+suspendidas, módulo publicado y pantalla de cajas en móvil verificados. Se
+conservaron 8 productos, 4 ventas y sólo Scalo activo. Local reiniciado en 8765.

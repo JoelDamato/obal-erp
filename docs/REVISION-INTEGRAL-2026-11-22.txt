@@ -165,3 +165,9 @@ ACTUALIZACIÓN POSTERIOR DE VELOCIDAD
 El máximo de 9,5 segundos fue mejorado: última prueba comparable 3,5 segundos;
 en navegador con seis cajas abiertas, 0,64–2,27 segundos en 18 ventas verificadas.
 Ver docs/VELOCIDAD-MOSTRADOR-2026-11-22.txt para condiciones, límites y publicación.
+
+ACTUALIZACIÓN POSTERIOR DE CIERRE EXCEPCIONAL
+Resuelto el punto H: cierre de caja de usuario suspendido mediante conteo y
+autorización independiente, sin reactivar la cuenta y con historial. Ver
+docs/CIERRE-EXCEPCIONAL-2026-11-22.txt. Siguen pendientes los usuarios reales
+para asignar solicitantes y revisores; no se crearon cuentas nuevas en producción.
