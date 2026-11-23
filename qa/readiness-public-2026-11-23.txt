@@ -1,0 +1,1 @@
+PASS publicado: login/logout Scalo, menú móvil, cambio de vista, Stock sin desborde, 8 productos / 4 ventas, monitoreo de respaldo al día y migración disponibles, sin errores JS.

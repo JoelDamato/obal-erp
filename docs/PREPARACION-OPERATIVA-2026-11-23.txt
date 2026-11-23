@@ -117,3 +117,32 @@ Lo que no tenga definición del negocio permanece marcado como pendiente.
 La emisión fiscal real requiere tanto los datos del contador como implementación,
 homologación y aceptación posterior; no está lista sólo por tener la pantalla.
 Se mantienen los tres meses posteriores de pulido, corrección de bugs y soporte.
+
+PUBLICACIÓN Y COMPROBACIÓN FINAL
+URL: https://obal.scalo.tech
+Entorno: Production; estado READY; código de ejecución 88854e8.
+Deployment: dpl_9NZPFrhkWTxzstUQjLmvQgFyqnQx.
+URL técnica: https://obal-4h52s9e1c-joeldamatos-projects.vercel.app
+Aplicación Node.js sin framework; compilación reportada por Vercel: 8 segundos.
+Primero se publicó sin asignar el dominio, se probó el acceso autenticado y luego
+se promovió exactamente ese deployment. Los endpoints de migración inválida
+rechazaron la solicitud sin crear un lote. La caja de prueba sigue suspendida;
+Scalo y Coordinación siguen activos, con sus permisos correspondientes.
+El hash del estado operativo se comparó antes y después: sin cambios, revisión 91,
+8 productos y 4 ventas. No se importaron datos sintéticos en producción.
+Respaldo nuevo en Blob: guardado y descargado con integridad verificada,
+109.605 bytes cifrados, revisión 91, esquema de backup 2. El primer respaldo
+tras esta actualización incluye las nuevas tablas aunque hubiese una copia reciente.
+En el dominio final se verificaron login/logout de Scalo y Coordinación, móvil,
+cambio de vista, Stock, cierre excepcional disponible, herramientas de Dirección,
+monitoreo con respaldo al día y denegación del monitoreo a Coordinación.
+Sin errores JavaScript en ese recorrido. Consulta de logs runtime del deployment
+23/11 13:22–13:32 UTC: sin registros de nivel error.
+Monitoreo interno activo; avisos externos todavía sin destinatario/canal acordados.
+La consulta de drains de Vercel no estuvo disponible (404); no se afirma contar
+con un servicio externo de seguimiento de errores o notificaciones.
+Localhost:8765 quedó corriendo la versión actual en Node 24 y obal_dev, con login
+Scalo, carga completa y nuevas herramientas verificados.
+Evidencia adicional: qa/readiness-candidate-2026-11-23.txt,
+qa/readiness-public-2026-11-23.txt, qa/readiness-cloud-live-2026-11-23.txt y
+qa/readiness-data-preserved-2026-11-23.txt.

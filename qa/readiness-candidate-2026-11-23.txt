@@ -1,0 +1,19 @@
+/api/state 401
+/api/auth/sign-in/email 200
+/api/session 200
+/api/state 200
+/api/access/users 200
+/api/operations/status 200
+/operations-console.js 200
+/usability.js 200
+/bootstrap.js 200
+/api/migration/preview 422
+/backend.js 200
+/api/cash/suspended?company=Obal 200
+/cash-exceptional.js 200
+/pos-tools.js 200
+/pendientes-implementacion.txt 200
+/next-operations.js 200
+/admin-tools.js 200
+/api/auth/sign-out 200
+PASS candidate: login Scalo, authenticated API, 8 products / 4 sales preserved, two active users preserved and cashier suspended, operational status, migration validation, loading gate and mobile tools delivered, logout.
