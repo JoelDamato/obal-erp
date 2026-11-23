@@ -1,3 +1,4 @@
+import {readFullState} from './history-storage.mjs';
 import {randomUUID} from 'node:crypto';
 import {tx,pool,AppError} from './db.mjs';
 const at=()=>new Date().toISOString();
@@ -11,7 +12,7 @@ export async function issue({company,saleId,scenario='ok'}){
  return tx(async c=>{
   // One sale creates one durable job; concurrent requests cannot allocate another number.
   await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',[company+':'+saleId]);
-  const state=(await c.query("SELECT payload FROM obal_state WHERE id='main'")).rows[0]?.payload;
+  const state=(await readFullState(c))?.payload;
   const sale=state?.sales.find(s=>s.id===saleId&&s.company===company);
   if(!sale)throw new AppError(404,'SALE_NOT_FOUND','Guardá la venta antes de emitir.');
   let job=(await c.query("SELECT * FROM obal_fiscal_jobs WHERE company=$1 AND sale_id=$2 AND environment='simulation' FOR UPDATE",[company,saleId])).rows[0];

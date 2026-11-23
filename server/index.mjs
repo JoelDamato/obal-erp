@@ -1,3 +1,6 @@
+import {previewMigration,applyMigration} from './migration.mjs';
+import {operationalStatus,resolveOperationalEvent,recordOperation,reportPending} from './monitoring.mjs';
+import {readEvidence} from './attachments.mjs';
 import {suspendedCashSessions} from './cash-exceptional.mjs';
 import {assignStation} from './stations.mjs';
 import http from 'node:http';
@@ -26,7 +29,7 @@ const appURL=process.env.OBAL_APP_URL||'http://localhost:'+port;
 const allowedOrigins=process.env.VERCEL?[new URL(appURL).origin]:['http://localhost:'+port,'http://127.0.0.1:'+port];
 const allowedHosts=allowedOrigins.map(x=>new URL(x).host);
 if(process.env.VERCEL_URL)allowedHosts.push(process.env.VERCEL_URL);
-export default async function handler(req,res){try{
+export default async function handler(req,res){let event;const started=performance.now();try{
  res.setHeader('X-Frame-Options','DENY');
  res.setHeader('Referrer-Policy','same-origin');
  res.setHeader('X-Content-Type-Options','nosniff');
@@ -43,18 +46,24 @@ export default async function handler(req,res){try{
   const ui=!!actor,ia=safeEqual(req.headers.authorization,'Bearer '+process.env.OBAL_IA_TOKEN);
   if(!ui&&!ia)throw new AppError(401,'AUTH_REQUIRED','Sesión local o token requerido');
   if(!['GET','HEAD'].includes(req.method)&&ui&&req.headers['x-obal-request']!=='1')throw new AppError(403,'CSRF','Solicitud no autorizada');
-  if(path.startsWith('/api/commands/')&&req.method==='GET'&&ui){const id=path.slice('/api/commands/'.length);if(!/^[0-9a-f-]{36}$/i.test(id))throw new AppError(422,'INVALID_ID','Identificador inválido');const receipt=(await pool.query('SELECT result FROM obal_commands WHERE request_id=$1 AND actor_id=$2',[id,actor.id])).rows[0];return json(res,200,receipt?{...receipt.result,confirmed:true,...projectState(await readState(),actor)}:{confirmed:false});}
+  if(path.startsWith('/api/commands/')&&req.method==='GET'&&ui){const id=path.slice('/api/commands/'.length);if(!/^[0-9a-f-]{36}$/i.test(id))throw new AppError(422,'INVALID_ID','Identificador inválido');const receipt=(await pool.query('SELECT result FROM obal_commands WHERE request_id=$1 AND actor_id=$2',[id,actor.id])).rows[0];return json(res,200,receipt?{...receipt.result,confirmed:true,...projectState(await readState(actor),actor)}:{confirmed:false});}
   if(path==='/api/cash/suspended'&&req.method==='GET'&&ui)return json(res,200,await suspendedCashSessions(actor,url.searchParams.get('company')));
+  if(path==='/api/operations/pending'&&req.method==='POST'&&ui)return json(res,200,await reportPending(actor,await body(req)));
+  if(path==='/api/operations/status'&&req.method==='GET'&&ui)return json(res,200,await operationalStatus(actor));
+  if(path==='/api/operations/resolve'&&req.method==='POST'&&ui)return json(res,200,await resolveOperationalEvent(actor,await body(req)));
+  if(path==='/api/migration/preview'&&req.method==='POST'&&ui)return json(res,200,await previewMigration(actor,await body(req)));
+  if(path==='/api/migration/apply'&&req.method==='POST'&&ui)return json(res,200,await applyMigration(actor,await body(req)));
+  if(path.startsWith('/api/attachments/')&&req.method==='GET'&&ui){const a=await readEvidence(actor,path.split('/').pop());res.writeHead(200,{'Content-Type':a.mime,'Cache-Control':'private, no-store','Content-Security-Policy':"default-src 'none'",'X-Content-Type-Options':'nosniff'});return res.end(a.data);}
   if(path==='/api/access/station'&&req.method==='POST'&&ui)return json(res,200,await assignStation(actor,await body(req)));
   if(path==='/api/access/update'&&req.method==='POST'&&ui)return json(res,200,await updateMember(actor,await body(req)));
   if(path==='/api/access/recovery'&&req.method==='POST'&&ui)return json(res,200,await recoveryLink(actor,await body(req)));
   if(path==='/api/access/revoke'&&req.method==='POST'&&ui)return json(res,200,await revokeInvite(actor,await body(req)));
   if(path==='/api/access/invites'&&req.method==='GET'&&ui){permit(actor,['Dirección']);const rows=(await pool.query("SELECT token_hash AS id,email,role,companies,state,expires_at,kind FROM obal_invites WHERE state IN ('pending','activating') AND expires_at>now() ORDER BY created_at DESC")).rows.filter(r=>r.companies.every(x=>actor.companies.includes(x)));return json(res,200,{invites:rows});}
-  if(path==='/api/commands'&&req.method==='POST'&&ui){const input=await body(req);await maintain();return json(res,200,await command(actor,input));}
+  if(path==='/api/commands'&&req.method==='POST'&&ui){const input=await body(req);event={actor,company:input.company,requestId:input.requestId};await maintain();return json(res,200,await command(actor,input));}
   if(path==='/api/access/invite'&&req.method==='POST'){permit(actor,['Dirección']);return json(res,201,await createInvite(actor,await body(req)));}
   if(path==='/api/access/users'&&req.method==='GET'){permit(actor,['Dirección']);return json(res,200,{users:(await pool.query('SELECT m.user_id,m.role,m.companies,m.stations,m.active,u.name,u.email FROM obal_members m JOIN "user" u ON u.id=m.user_id ORDER BY u.name')).rows.filter(u=>u.companies.every(c=>actor.companies.includes(c)))});}
   if(path==='/api/health'&&req.method==='GET'){await pool.query('SELECT 1');return json(res,200,{ok:true,project:process.env.OBAL_PROJECT,database:'Neon',environment:'development',fiscal:'simulation'})}
-  if(path==='/api/state'&&ui){if(req.method==='GET'){await maintain();if(url.searchParams.has('since')){const r=(await pool.query("SELECT revision FROM obal_state WHERE id='main'")).rows[0];if(String(r?.revision)===url.searchParams.get('since'))return json(res,200,{revision:r.revision,unchanged:true});}return json(res,200,projectState(await readState(),actor));}throw new AppError(405,'SNAPSHOT_DISABLED','El guardado completo fue reemplazado por operaciones transaccionales');}
+  if(path==='/api/state'&&ui){if(req.method==='GET'){await maintain();if(url.searchParams.has('since')){const r=(await pool.query("SELECT revision FROM obal_state WHERE id='main'")).rows[0];if(String(r?.revision)===url.searchParams.get('since'))return json(res,200,{revision:r.revision,unchanged:true});}return json(res,200,projectState(await readState(actor),actor));}throw new AppError(405,'SNAPSHOT_DISABLED','El guardado completo fue reemplazado por operaciones transaccionales');}
   if(path==='/api/fiscal/preflight'&&req.method==='POST'&&ui){const b=await body(req);permit(actor,['Dirección','Administración'],b.company);return json(res,200,await preflight(b.company));}
   if(path==='/api/fiscal/catalogs'&&req.method==='GET'&&ui)return json(res,200,{...fiscalCatalog,mode:'simulation'});
   if(path==='/api/fiscal/jobs'&&req.method==='GET'&&ui){const own=actor.role==='Caja'?(await readState()).payload.sales.filter(s=>s.userId===actor.id).map(s=>s.id):null;return json(res,200,{jobs:(await listJobs()).filter(j=>actor.companies.includes(j.company)&&(!own||own.includes(j.sale_id)))});}
@@ -80,7 +89,7 @@ export default async function handler(req,res){try{
  const types={'.txt':'text/plain; charset=utf-8','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon','.ttf':'font/ttf','.woff2':'font/woff2'};
  if(!types[extname(file)])throw new AppError(404,'NOT_FOUND','Archivo no disponible');
  const data=await readFile(resolved);res.writeHead(200,{'Content-Type':types[extname(file)],'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin'});res.end(req.method==='HEAD'?undefined:data);
- }catch(e){const status=e.status||(e.code==='ENOENT'?404:503);json(res,status,{code:e.code||'UNAVAILABLE',message:e.status?e.message:status===404?'Archivo no encontrado':'No se pudo confirmar con el servidor. Conservá el borrador y reintentá la misma operación.'});if(status===503)console.error('OBAL solicitud no completada:',e.code||e.name)}
+ }catch(e){if(event)event={...event,kind:e.status&&e.status<500?'validation':'failure',code:e.code||'UNAVAILABLE'};const status=e.status||(e.code==='ENOENT'?404:503);json(res,status,{code:e.code||'UNAVAILABLE',message:e.status?e.message:status===404?'Archivo no encontrado':'No se pudo confirmar con el servidor. Conservá el borrador y reintentá la misma operación.'});if(status===503)console.error('OBAL solicitud no completada:',e.code||e.name)}finally{if(event&&event.kind!=='validation')await recordOperation({...event,duration:performance.now()-started}).catch(()=>console.error('OBAL_MONITOR_WRITE_FAILED'));}
 }
 if(!process.env.VERCEL){
 const server=http.createServer(handler);

@@ -1,0 +1,119 @@
+OBAL × SCALO — RENDIMIENTO, MIGRACIÓN Y CONTROL OPERATIVO
+23 de noviembre de 2026
+
+ALCANCE DE ESTA ENTREGA
+Continúa el trabajo de las entregas del 20–22/11. El cierre excepcional de una
+caja suspendida ya estaba resuelto y se volvió a cubrir en regresión.
+Esta entrega prepara el crecimiento del historial, la carga inicial validada,
+el monitoreo y los respaldos; no carga saldos reales ni habilita emisión fiscal.
+
+RENDIMIENTO CON HISTORIAL
+La prueba inicial con 5.000 productos y 20.000 ventas históricas expuso un límite
+real de memoria: guardar todo el historial en un único JSON impidió confirmar
+las seis ventas simultáneas. No se consideró aceptable ni se ocultó el fallo.
+Se separaron ventas, movimientos y auditoría antiguos en bloques inmutables de
+250 registros. Se conservan 500 registros recientes al superar 1.000; el conjunto
+completo se reconstruye al consultar informes, corregir operaciones o respaldar.
+Las cajas reciben sólo su información autorizada. Confirmar una venta transmite
+los artículos afectados y el resultado, conservando el resto del catálogo local.
+La numeración considera también el historial; los reintentos conservan su ID.
+Stock, cobro, venta, comprobante de operación y auditoría siguen siendo atómicos.
+Los informes extensos muestran 100 filas por página, con acceso a todas las filas.
+Sus totales siguen calculándose sobre todos los registros correspondientes.
+Los adjuntos de evidencia se guardan fuera del JSON operativo, con acceso privado.
+La carga inicial bloquea las interacciones hasta completar todos los módulos.
+Se corrigió una carrera que podía dejar controles ausentes al navegar muy rápido.
+Si un módulo no se descarga, aparece Reintentar sin habilitar operaciones parciales.
+
+RESULTADOS MEDIDOS
+- Seis cajas en navegador, 5.000 artículos, 20.000 ventas históricas agregadas
+  y sus movimientos/auditoría; 18 ventas en tres rondas concurrentes.
+  Confirmaciones entre 677 y 3.136 ms. Sin pérdidas ni ventas duplicadas.
+  Stock y efectivo conciliados exactamente; historial anterior conservado.
+  Registro: qa/readiness-six-cash-history-2026-11-23.txt.
+- Seis procesos independientes con el mismo volumen: 1.183–3.590 ms,
+  incluyendo inicio del proceso. Historial y otros registros preservados,
+  reintento de la misma venta sin duplicación. qa/history-chunked-2026-11-23.txt.
+- Lectura administrativa completa de esa muestra: 2.584 ms. El servidor conserva
+  la consulta integral para informes; no se afirma capacidad ilimitada.
+- Importación de 5.000 productos nuevos: revisión 564 ms; aplicación 2.268 ms.
+  50.000 unidades conciliadas, movimientos registrados y reintento sin duplicar.
+  Registro: qa/readiness-migration-5000-2026-11-23.txt.
+- Reglas de negocio, 4 pruebas de recuperación/sincronización, 28 pruebas de
+  servidor y escenarios adversariales aprobados. Incluyen stock, compras,
+  ventas, pagos, cheques, cajas, roles, migración, errores y restauración.
+  Registro: qa/readiness-final-2026-11-23.txt. Los ocho casos nuevos/críticos
+  de checkout, historial y preparación también pasaron en Node 24.22.3.
+- Navegador: 17 pantallas en tres anchos, alta/revocación, cierre de pestaña
+  después de perder una respuesta confirmada y recuperación de una sola venta.
+  Las nuevas pantallas de migración y monitoreo también se probaron en móvil.
+- Respaldo cifrado/restauración con historial, corrección de una venta archivada
+  y reintento de una venta ya archivada: mismos datos, mismo stock y mismo cobro.
+
+Los tiempos corresponden al entorno de QA con datos sintéticos. No incluyen ARCA,
+impresión física ni la conexión de Internet de OBAL. Desarrollo, QA, restauración
+ y publicación tienen bases separadas dentro del mismo proyecto Neon; comparten
+infraestructura. Antes del corte hay que ensayar el archivo real, equipos y red.
+Las compras/recepciones conservan su almacenamiento actual; esta prueba no simula
+20.000 compras adicionales ni equivale a una normalización completa del ERP.
+
+CÓMO USAR LA MIGRACIÓN
+Dirección → Usuarios → Migración de catálogo y stock.
+1. Seleccionar la empresa y usar la plantilla descargable o CSV adaptado.
+2. Indicar origen y fecha del conteo/corte. Cargar hasta 5.000 filas y 3 MB.
+3. Validar. Los errores bloquean todo el lote: códigos duplicados, colisiones
+   con códigos de lector, cantidades inválidas, precios/equivalencias incorrectos,
+   stock inferior a reservas o a ubicaciones ya identificadas.
+4. Revisar cantidades antes/después, diferencias, unidades/kg y costo de referencia.
+   El costo de referencia no genera deuda ni un saldo contable.
+5. Comparar con la fuente y marcar la conciliación. Confirmar el lote completo.
+   Si hubo movimientos desde la revisión, se exige revisarlo nuevamente.
+6. Si se pierde la respuesta, reintentar ese mismo lote. Repetir archivo y fecha
+   no vuelve a aplicarlo. Descargar revisión y actualizar catálogo al terminar.
+En productos existentes sólo se reemplaza el stock físico; precios, ficha y
+reservas se conservan. Los productos ausentes no se borran. Los precios nuevos
+son los TOTALES de unidad/paquete/paquete 2/bulto, con sus equivalencias.
+La plantilla debe adaptarse a la exportación real de Flexxus antes del corte.
+No se importan automáticamente clientes, proveedores, historial ni saldos
+financieros: su formato, conciliación y prueba dependen del material real.
+
+MONITOREO Y RESPALDOS
+Dirección → Resumen → Control del sistema, o Usuarios → Estado operativo.
+- Operaciones lentas (desde 3 segundos), fallos y respuestas inciertas.
+- Tiempo del servidor de las últimas 24 horas y operaciones por revisar.
+- Comprobantes con resultado desconocido/en proceso y lotes de importación.
+- Respaldo verificado, ausente, fallido o atrasado más de 30 horas.
+- Cada revisión guarda responsable y motivo; no reenvía una venta ni emite.
+- Al confirmarse una operación, su aviso de respuesta incierta se reconcilia.
+- Un fallo al registrar telemetría no revierte una venta ya confirmada.
+Los avisos son internos. Queda pendiente acordar destinatarios y canal externo.
+Los respaldos cifrados incluyen historial, evidencias, lotes y revisiones.
+El restaurador sigue bloqueado fuera de las bases de ensayo. Los respaldos
+anteriores sin esas tablas siguen siendo compatibles.
+Se actualizó también el worker del respaldo diario del Mac, incluyendo su nueva
+dependencia de historial; se verificó que genera una copia cifrada.
+Copia de publicación de revisión 91 restaurada en obal_restore_qa antes de publicar.
+
+NOTAS TÉCNICAS Y MANTENIMIENTO
+- db/005-operations.sql: migración aditiva aplicada a QA, desarrollo, restauración
+  y publicación. No elimina ni reemplaza datos de negocio.
+- .env → neondb/publicación; .env.development → obal_dev; .env.qa → obal_qa;
+  .env.restore → obal_restore_qa. No se cambiaron conexiones ni se agregaron
+  secretos nuevos para el monitoreo. Cada archivo identifica su base.
+- npm test; npm run test:history; npm run test:history:browser;
+  npm run test:readiness; node --env-file=.env.qa qa/migration-volume.mjs.
+- Actualizar worker local: node scripts/install-backup-schedule.mjs.
+- Los bloques históricos no se borran al corregirse: pueden ser referenciados
+  por snapshots. El respaldo incluye los referenciados por el estado actual.
+  La limpieza de versiones huérfanas se puede abordar al medir crecimiento real.
+- No volver a una versión anterior que desconozca __history cuando existan bloques
+  archivados. Una reversión requiere versión compatible y ensayo de restauración;
+  nunca reconstruir ni truncar producción improvisadamente.
+
+PENDIENTES Y PRÓXIMA REUNIÓN
+Ver OBAL-pendientes-para-reunion-2026-11-23.txt en output y
+ docs/PENDIENTES-ARRANQUE-2026-11-23.txt para los pedidos concretos.
+Lo que no tenga definición del negocio permanece marcado como pendiente.
+La emisión fiscal real requiere tanto los datos del contador como implementación,
+homologación y aceptación posterior; no está lista sólo por tener la pantalla.
+Se mantienen los tres meses posteriores de pulido, corrección de bugs y soporte.

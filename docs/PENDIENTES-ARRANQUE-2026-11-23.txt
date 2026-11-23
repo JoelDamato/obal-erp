@@ -1,0 +1,72 @@
+OBAL × SCALO — PARA CERRAR CON JAVIER, ANDREA Y EL CONTADOR
+23 de noviembre de 2026
+
+PRÓXIMA REUNIÓN: DATOS DE ARRANQUE Y EXCEPCIONES REALES
+Llevar una muestra exportada y recorrer operaciones concretas. No hace falta
+volver a definir las cuatro listas, el mejor precio para reventa habilitada,
+la seña del 20% ni la reserva de 24 horas: eso ya está contemplado.
+
+PARA JAVIER Y ANDREA
+1. Exportación de Flexxus: productos/códigos/variantes, códigos de barras,
+   equivalencias, cuatro listas, clientes y reventa, proveedores y stock por
+   empresa/ubicación. Primero una muestra representativa; luego el padrón completo.
+   Incluir artículos por kg, bultos distintos, costo y mínimos/máximos.
+   Definir si necesitan historial anterior en el nuevo sistema y cuántos años.
+2. Fecha única de corte, responsable del conteo y aprobación. Plan de convivencia
+   con Flexxus y cómo evitar registrar una misma operación en ambos sistemas.
+3. Saldos a esa fecha: cajas/bancos/caja fuerte, deuda de clientes y proveedores,
+   cheques pendientes, anticipos y señas. Conciliarlos con sus comprobantes;
+   marcar pagos ya incluidos para no duplicarlos. El importador de stock no los crea.
+4. Personas reales: nombre, email, rol, empresa, box/caja y quién autoriza ajustes,
+   cambios de precio, reservas, diferencias y cierres excepcionales.
+   Scalo y las cuentas de prueba no reemplazan estas asignaciones definitivas.
+5. Un caso real de cada excepción: devolución parcial, producto dañado,
+   reintegro o saldo a favor, cancelación con seña, seña excedente, reserva
+   vencida con seña y faltante después de cobrar. Quién decide y qué debe quedar.
+6. Cuenta corriente/límites, segundo medio del cobro mixto, conciliación de QR
+   y transferencias, comisiones y acreditación. Cheques de terceros/endosos si
+   los utilizan; rechazo y reemplazo con su comprobante de origen.
+7. Traslados: salida, tránsito, recepción y diferencias. Devolución a proveedor,
+   diferencias de factura y gastos reales. Entre CUIT distintos, ver contador.
+8. Marca/modelo de lector e impresora, conexión y fotos de tickets/etiquetas.
+   Probar físicamente en mostrador. Aclarar si es impresora térmica común o
+   controlador fiscal: la integración depende del equipo y la modalidad autorizada.
+9. Revisar planillas de Andrea ya enviadas: flujo diario, hoja de trabajo,
+   gastos, personal e indicadores. Acordar criterios de costos/resultados con
+   contador. No volver a pedir archivos que ya tengamos; sí confirmar su vigencia.
+10. Responsable de conectar IA, muestra de JSON y quién revisa sus propuestas.
+11. Quién recibe alertas, por qué canal y en qué horario; quién atiende si falla
+    Internet/impresión y a quién escalan. El monitoreo interno ya está disponible.
+12. Responsables de prueba/aceptación, capacitación y fecha del ensayo completo
+    con los datos reales, seis cajas si corresponde y equipos del local.
+
+PARA EL CONTADOR — POR CADA CUIT / EMISOR
+- Datos fiscales y condición del emisor; qué operaciones corresponde emitir
+  por cada empresa y qué servicio usará Facturas 2.
+- Matriz de comprobantes habilitados según emisor, receptor y operación:
+  facturas y variantes, NC/ND, FCE si aplica. Ejemplos reales aceptados.
+- Puntos de venta específicos para Web Services, ambiente, numeración actual,
+  sistema que los usa y coordinación del corte. No compartir numeración a ciegas.
+- Autorizaciones, certificados de homologación/producción y padrón, vencimiento
+  y responsable de renovación. Scalo genera CSR y conserva la clave privada;
+  no pedir ni enviar la clave fiscal por chat.
+- IVA/impuestos por artículo, precios con/sin IVA, descuentos, percepciones,
+  retenciones, moneda, tipo de cambio y redondeos, con ejemplos numéricos.
+- Requisitos del receptor/consumidor final y procedimiento cuando padrón falla.
+- Tratamiento de señas, anticipos, entregas previas, devoluciones y comprobantes
+  asociados; formato de factura/ticket, datos, leyendas, QR y reimpresiones.
+- Contingencia autorizada cuando ARCA o Internet no responden: qué pueden
+  entregar, cuándo, quién autoriza y cómo regularizar cada pendiente.
+- Validación conjunta en homologación: rechazo, respuesta perdida después de
+  autorizar, consulta del resultado, NC parcial y reimpresión sin nueva venta.
+El checklist ampliado sigue en docs/PEDIDOS-DE-INFORMACION.txt y en Facturación.
+Revisar la normativa y catálogos vigentes al implementar; estas notas no fijan
+límites fiscales ni reemplazan las definiciones del contador.
+
+QUÉ YA PUEDEN PROBAR
+- Ventas y compras, stock, cobros, cheques, desglose y Central sin duplicación.
+- Seis cajas simultáneas, reintentos, permisos y cierre autorizado de suspendidos.
+- Migración con revisión y conciliación de catálogo/stock, en entorno de ensayo.
+- Monitoreo interno, revisión con motivo y respaldos verificados.
+La emisión fiscal actual sigue siendo simulada. Integración real, pruebas con
+hardware y aceptación de migración/corte se cierran al recibir estos insumos.

@@ -1,6 +1,6 @@
 /* Hardware-independent POS: keyboard-mode scanners, assigned stations and safe copies. */
 const stationForUser=()=>user?.stations?.[co()]||null;
-const terminalLabel=name=>name?.startsWith('Caja personal · ')?'Mi caja personal':name;
+const terminalLabel=name=>name?.startsWith('Caja personal · ')?(name==='Caja personal · '+user?.id?'Mi caja personal':'Caja de '+(db.cashSessions.find(s=>s.terminal===name)?.user||'usuario')):name;
 function barcodeMatches(code){return db.products.filter(p=>String(p.code)===code||String(p.barcode||'')===code||(p.barcodes||[]).includes(code));}
 function scanLookup(raw){const code=String(raw||'').trim(),found=barcodeMatches(code);if(!code)return null;if(found.length!==1){toast(found.length?'Código ambiguo: revisá el catálogo':'Código no encontrado: '+code);return null}return found[0];}
 scanProduct=function(e){e.preventDefault();if(!guard())return;const input=document.querySelector('[name=barcode]'),p=scanLookup(input.value);if(!p){input.select();return}if(p.unit==='kg'){saleProduct=p.id;saleUnits=1;views.sales();document.querySelector('[name=qty]')?.focus();toast('Ingresá el peso en kg antes de agregar');return}const old=cart.find(l=>l.id===p.id);if(old)old.units+=1;else cart.push({id:p.id,units:1,qty:1});repriceCart();views.sales();document.querySelector('[name=barcode]')?.focus();};

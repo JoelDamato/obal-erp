@@ -1,5 +1,5 @@
 OBAL × SCALO — INFORMACIÓN PARA CERRAR IMPLEMENTACIÓN
-18 de noviembre de 2026
+Actualizado: 23 de noviembre de 2026
 
 PARA JAVIER Y ANDREA
 1. Datos reales de arranque: exportación de Flexxus de productos/códigos/variantes,
@@ -94,3 +94,10 @@ https://www.arca.gob.ar/ws/documentacion/wsaa.asp
 https://www.arca.gob.ar/ws/documentacion/certificados.asp
 https://www.arca.gob.ar/ws/documentacion/catalogo.asp
 https://servicios1.afip.gov.ar/WSFEv1/Service.asmx
+
+ACTUALIZACIÓN OPERATIVA DEL 23/11
+Rendimiento probado con 5.000 artículos, 20.000 ventas históricas y seis cajas.
+Migración validada de catálogo/stock y monitoreo interno disponibles en Usuarios
+para Dirección. Pendientes: archivo real y conciliación, saldos iniciales, alcance
+del historial a migrar, equipos, políticas abiertas, receptor/canal de alertas y
+homologación fiscal. No volver a relevar funciones técnicas ya verificadas.

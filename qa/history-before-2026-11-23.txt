@@ -1,0 +1,18 @@
+{"fixture":{"products":5000,"sales":20009,"movements":20027,"bytes":22388189},"fullReadMs":3473}
+Six cashiers with history: [{"ms":9641,"error":"53200"},{"ms":9916,"error":"53200"},{"ms":9352,"error":"53200"},{"ms":8718,"error":"53200"},{"ms":9038,"error":"53200"},{"ms":10179,"error":"53200"}]
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Todas las cajas deben confirmar
+    at file:///Users/jota/Documents/ChatGPT/Obal/demo-obal/qa/history-load.mjs:21:9
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v25.8.1

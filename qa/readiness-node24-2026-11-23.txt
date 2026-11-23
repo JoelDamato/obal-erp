@@ -1,0 +1,16 @@
+✔ Sparse checkout: multitem order, deposit, stale/wrong hints, stock and unrelated products preserved (3050.725625ms)
+✔ Failure writing audit rolls back sale, stock, cash and receipt; retry commits once (961.0895ms)
+✔ Large carts use the bulk patch without dropping catalog products; invalid hints rejected (772.05175ms)
+✔ History blocks roundtrip, archived corrections, legacy checkout and backup references remain consistent (9518.071125ms)
+✔ Migration validates duplicate aliases, invalid packs/prices and stock reserved; no partial application (646.436042ms)
+✔ Migration requires fresh revision and reconciliation; full batch applies once and same file is recognized (1534.907042ms)
+✔ Operational dashboard is restricted, reports latency/failures and keeps review reason (619.997083ms)
+✔ Evidence leaves the operational JSON, is deduplicated, scoped and restored by URL (233.886208ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 19090.090042

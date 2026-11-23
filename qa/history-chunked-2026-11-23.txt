@@ -1,0 +1,10 @@
+{"fixture":{"products":5000,"sales":20009,"movements":20027,"bytes":22408908},"fullReadMs":2584}
+{"checkoutTimings":[["locked",424],["read",514],["engine",554],["written",761],["committed",854]]}
+{"checkoutTimings":[["locked",855],["read",985],["engine",1016],["written",1233],["committed",1329]]}
+{"checkoutTimings":[["locked",1330],["read",1469],["engine",1505],["written",1734],["committed",1821]]}
+{"checkoutTimings":[["locked",1821],["read",1929],["engine",1964],["written",2191],["committed",2312]]}
+{"checkoutTimings":[["locked",2316],["read",2467],["engine",2503],["written",2721],["committed",2813]]}
+{"checkoutTimings":[["locked",2814],["read",2920],["engine",2955],["written",3172],["committed",3262]]}
+Six cashiers with history: [{"ms":3143,"saleId":"V-120004"},{"ms":1183,"saleId":"V-120000"},{"ms":1657,"saleId":"V-120001"},{"ms":3590,"saleId":"V-120005"},{"ms":2640,"saleId":"V-120003"},{"ms":2149,"saleId":"V-120002"}]
+{"checkoutTimings":[["locked",82],["read",148],["committed",240]]}
+PASS historical sales preserved; 6 unique sales, exact stock/cash; retry once; unrelated ledgers unchanged.

@@ -1,0 +1,24 @@
+{"fixture":{"products":5000,"sales":20009,"movements":20027,"bytes":22388189},"fullReadMs":2656}
+{"timings":[["locked",419],["read",606],["engine",647]],"code":"53200","message":"out of memory","detail":"Failed on request of size 2304 in memory context \"ExprContext\"."}
+{"timings":[["locked",821],["read",974],["engine",1011]],"code":"53200","message":"out of memory","detail":"Failed on request of size 2304 in memory context \"ExprContext\"."}
+{"timings":[["locked",1130],["read",1295],["engine",1328]],"code":"53200","message":"out of memory","detail":"Failed on request of size 576 in memory context \"ExprContext\"."}
+{"timings":[["locked",1435],["read",1594],["engine",1633]],"code":"53200","message":"out of memory","detail":"Failed on request of size 2304 in memory context \"ExprContext\"."}
+{"timings":[["locked",1762],["read",1895],["engine",1926]],"code":"53200","message":"out of memory","detail":"Failed on request of size 33554432 in memory context \"ExprContext\"."}
+{"timings":[["locked",2065],["read",2393],["engine",2433]],"code":"53200","message":"out of memory","detail":"Failed on request of size 29735342 in memory context \"ExprContext\"."}
+Six cashiers with history: [{"ms":2990,"error":"53200"},{"ms":2128,"error":"53200"},{"ms":1801,"error":"53200"},{"ms":1187,"error":"53200"},{"ms":2436,"error":"53200"},{"ms":1506,"error":"53200"}]
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Todas las cajas deben confirmar
+    at file:///Users/jota/Documents/ChatGPT/Obal/demo-obal/qa/history-load.mjs:21:9
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v25.8.1

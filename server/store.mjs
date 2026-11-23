@@ -1,3 +1,4 @@
+import {hydrateHistory,readFullState,packHistory} from './history-storage.mjs';
 import {createHash} from 'node:crypto';
 import {pool,tx,AppError} from './db.mjs';
 export function validateState(s){
@@ -6,7 +7,16 @@ export function validateState(s){
  const codes=new Map();for(const p of s.products){for(const code of [p.code,p.barcode,...(p.barcodes||[])].filter(Boolean)){if(typeof code!=='string'||codes.has(code)&&codes.get(code)!==p.id)throw new AppError(422,'DUPLICATE_BARCODE','Código compartido por varios artículos');codes.set(code,p.id)}if(!Array.isArray(p.prices)||p.prices.length!==4||p.prices.some(n=>typeof n!=='number'||!Number.isFinite(n)||n<0))throw new AppError(422,'INVALID_PRICES','Listas de precios inválidas');if(!p.stock||Object.values(p.stock).some(n=>typeof n!=='number'||!Number.isFinite(n)))throw new AppError(422,'INVALID_STOCK','Stock inválido');}
  for(const sale of s.sales){if(!Number.isFinite(sale.total)||sale.total<0||!['Obal','Villa Allende'].includes(sale.company))throw new AppError(422,'INVALID_SALE','Venta inválida')}
 }
-export async function readState(){const r=await pool.query("SELECT revision,payload FROM obal_state WHERE id='main'");return r.rows[0]||{revision:0,payload:null}}
+export async function readState(actor){
+ if(actor?.role==='Caja'){
+  const hidden=['expenses','generalExpenses','cheques','bankAccounts','audit','supplierQuotes','orders','receipts','costReviews','staff','staffPayments','priceHistory','supplierPayments'];
+  const empty=JSON.stringify(Object.fromEntries(hidden.map(k=>[k,[]])));
+  const r=await pool.query(`SELECT revision,(payload-$2::text[])||$3::jsonb||jsonb_build_object(
+   'sales',COALESCE((SELECT jsonb_agg(v) FROM jsonb_array_elements(payload->'sales') v WHERE v->>'userId'=$1),'[]'::jsonb),
+   'cashSessions',COALESCE((SELECT jsonb_agg(v) FROM jsonb_array_elements(payload->'cashSessions') v WHERE v->>'userId'=$1),'[]'::jsonb),
+   'cashApprovals',COALESCE((SELECT jsonb_agg(v) FROM jsonb_array_elements(payload->'cashApprovals') v WHERE v->>'byId'=$1),'[]'::jsonb)) AS payload FROM obal_state WHERE id='main'`,[actor.id,[...hidden,'sales','cashSessions','cashApprovals'],empty]);return (await hydrateHistory(pool,r.rows[0],actor))||{revision:0,payload:null};
+ }
+ const r=await pool.query("SELECT revision,payload FROM obal_state WHERE id='main'");return (await hydrateHistory(pool,r.rows[0]))||{revision:0,payload:null}}
 export async function writeState(body){
  validateState(body.payload);if(!/^[0-9a-f-]{36}$/i.test(body.requestId)||!Number.isInteger(body.revision))throw new AppError(422,'INVALID_REQUEST','Identificador o revisión inválida');
  const hash=createHash('sha256').update(JSON.stringify({revision:body.revision,payload:body.payload})).digest('hex');
@@ -23,7 +33,7 @@ export async function writeState(body){
   const jobs=await c.query("SELECT sale_id,company,response FROM obal_fiscal_jobs WHERE status='authorized' AND environment='simulation'");
   for(const j of jobs.rows){const sale=body.payload.sales.find(s=>s.id===j.sale_id&&s.company===j.company);if(sale){sale.invoiceReference=j.response.reference;sale.documentStatus='invoiced';sale.fiscal={...sale.fiscal,status:'Autorizada en simulación',jobResult:j.response}}}
   if(old.rowCount)await c.query('INSERT INTO obal_snapshots(revision,payload) VALUES($1,$2) ON CONFLICT DO NOTHING',[revision,old.rows[0].payload]);
-  const next=revision+1;await c.query("INSERT INTO obal_state(id,revision,payload) VALUES('main',$1,$2) ON CONFLICT(id) DO UPDATE SET revision=$1,payload=$2,updated_at=now()",[next,body.payload]);
+  const next=revision+1;await c.query("INSERT INTO obal_state(id,revision,payload) VALUES('main',$1,$2) ON CONFLICT(id) DO UPDATE SET revision=$1,payload=$2,updated_at=now()",[next,await packHistory(c,body.payload)]);
   const result={revision:next,saved:true};await c.query('INSERT INTO obal_requests(request_id,payload_hash,result) VALUES($1,$2,$3)',[body.requestId,hash,result]);return result;
  });
 }

@@ -1,0 +1,1 @@
+PASS UI: slow/failed module loading blocks interactions and recovers safely; duplicate CSV/JSON rows rejected, review and reconciliation, import once, monitoring incident/review, mobile, paginated report all rows accessible, pending owners visible.

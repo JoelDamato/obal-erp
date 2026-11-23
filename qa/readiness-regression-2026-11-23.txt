@@ -1,0 +1,143 @@
+
+> obal-erp@0.2.0 test
+> npm run test:rules && npm run test:outbox && npm run test:server && npm run test:adversarial
+
+
+> obal-erp@0.2.0 test:rules
+> node verify.cjs && node verify-operations.cjs && node verify-adversarial.cjs && node verify-next.cjs
+
+PASS: all 14 views render; incoming quantities, stock movement, company isolation, local persistence.
+PASS: migration preserves legacy prices; four lists; lowest normalized price across any list; mixed-list sale; variant stock deduction; resale without hard-coded minimum.
+PASS: demand excludes out-of-stock days, skips closed Sundays, excludes overdue receipts, zero need creates no order; enriched views render.
+PASS: usual supplier default; per-company override; grouped purchase orders retain chosen supplier and edited cost without changing stock.
+PASS: unified Stock; bulk creation, preview validation, reserved stock protection, duplicate rejection.
+PASS: next future delivery, formula wait recalculation, supplier switching, company isolation.
+PASS: 5,000-product pagination, full-catalog search and sidebar preference persistence.
+PASS: replenishment limits, filters, manual quantity to order, retained selection and 5,000-row pagination.
+PASS: automatic quantity tiers, accumulated cart, customer resale, shortage trace and incoming quantities, habitual supplier and new views.
+PASS: confirmed pending stock/cash, invoice idempotency, documentary filters, consolidation and duplicate-order guard.
+PASS: new product planning, brand snapshot, forecast persistence, export visibility and review coverage.
+PASS: overview and finance render in all modes; consolidated sales/purchases/payments remain invariant when filtering or linking invoices.
+PASS: partial purchase without invoice moves stock; repeated invoice linking preserves stock/payments; purchase breakdown, filters and company isolation.
+PASS: example totals and documentary breakdown; reload is idempotent; stock net +270.
+PASS: negative stock, automatic pricing, sale/invoice idempotency, payment correction, cashier sessions, independent approval, closing snapshot, cheque replacement/debit, supplier debt, count cutoff, Central/company/role guards, persistence and new views.
+PASS: payment replay, overlapping counts, legacy Central guard, purchasing permissions, integer receipt, invoice linking, fee snapshot, separate operator drafts and covered/overdue cheque debt.
+PASS Central cannot edit stock limits
+PASS Cashier cannot edit stock limits
+PASS Negative reservation rejected
+PASS Repeated mass price approval applies once
+PASS Stale price preview rejected
+PASS Negative purchase quantity rejected
+PASS Repeated purchase submit applies once
+PASS Other company reservation cannot be released
+PASS Other company sale cannot be returned
+PASS Other company order cannot be edited
+PASS async stock adjustment rejects a changed company
+PASS: multiline order, deposit once, final cash net of advance, monthly receipt reconciliation, partial delivery no stock duplicate, reservation expiry and authorized extension, internal transfer invariant, commercial vs historical cost, general expense replay.
+PASS: CSV validation and bonus receipt stock once, effective acquisition cost without repricing.
+
+> obal-erp@0.2.0 test:outbox
+> node --test qa/outbox.test.cjs qa/state-sync.test.cjs
+
+✔ closed-tab recovery preserves all command IDs and separates users (1.204667ms)
+✔ storage failure blocks dispatch, corrupted outbox fails closed (0.131208ms)
+✔ Sparse acknowledgements retain catalog, reject stale refresh, and do not advance full-state cursor (1.27325ms)
+✔ Compact history acknowledgements preserve unrelated rows, dedupe replay and require a full refresh (0.402667ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 69.659416
+
+> obal-erp@0.2.0 test:server
+> node --env-file=.env.qa --test --test-concurrency=1 server/*.test.mjs
+
+✔ Suspended cashier closes through independent authorization, exact cash and history; repeat does not duplicate (11028.104416ms)
+✔ Rejection leaves account suspended; changed cash requires new count before approval (6123.244167ms)
+✔ Cash approval uses stable account identity and keeps the closing snapshot (974.566209ms)
+✔ Sparse checkout: multitem order, deposit, stale/wrong hints, stock and unrelated products preserved (3788.33625ms)
+✔ Failure writing audit rolls back sale, stock, cash and receipt; retry commits once (984.292208ms)
+✔ Large carts use the bulk patch without dropping catalog products; invalid hints rejected (651.346667ms)
+✔ Cloud backup verifies ciphertext before pruning and uses only private access (1342.362458ms)
+✔ Failed cloud verification never prunes existing backups (1063.746083ms)
+✔ Fiscal helpers do not hard-code B for a monotributista receiver (0.587458ms)
+Neon verified: write acknowledgement, idempotent replay, conflict rejection, one fiscal job and timeout reconciliation.
+✔ Neon transactions: replay, conflicts, fiscal timeout recovery; isolated QA sale (2967.819167ms)
+✔ Caja projection removes costs recursively and purchasing data without changing authoritative state (474.466709ms)
+2026-11-23T13:03:54.172Z WARN [Better Auth]: Invalid password
+✔ Atomic activation, exact retry, denied public roles, recovery one-time and revoked sessions (4574.947792ms)
+✔ Activation rollback leaves no user/account on membership failure (873.243875ms)
+✔ Public activation rate limit stored in database (493.432833ms)
+✔ Reservation expiry without browser preserves physical stock, deposits and releases once (595.495333ms)
+✔ IA requires Direction, stale previews blocked, approval atomic and replay does not repeat stock (1836.518ms)
+✔ Replenishment rejects invalid numeric samples and invalid calendar dates (86.584833ms)
+✔ Backup encryption detects wrong keys/tampering; complete backup restore round-trip on isolated database (2070.592708ms)
+✔ History blocks roundtrip, archived corrections, legacy checkout and backup references remain consistent (5754.369666ms)
+Checkout latency ms (6 simultaneous): [270,522,787,1035,1296,1547]
+PASS: six concurrent checkouts, shared product -6, exact replay once, server prices/cost, cashier permissions, company denial, price conflict, closing session blocks sales, exclusive terminal.
+✔ Concurrent cash operations use latest state, exact replay and server permissions (9020.911542ms)
+✔ Migration validates duplicate aliases, invalid packs/prices and stock reserved; no partial application (916.286291ms)
+✔ Migration requires fresh revision and reconciliation; full batch applies once and same file is recognized (1617.511834ms)
+✔ Operational dashboard is restricted, reports latency/failures and keeps review reason (655.657958ms)
+✔ Evidence leaves the operational JSON, is deduplicated, scoped and restored by URL (274.812084ms)
+✔ Personal cash persists, is bound to user, cannot be reassigned during open shift (2110.924166ms)
+✔ Open cash blocks role reassignment but allows urgent suspension (1192.503959ms)
+✔ Box creates identified multitem order, cannot open cash or collect money (1881.131ms)
+✔ Barcode aliases are validated on server, cannot collide with another SKU (1015.15675ms)
+ℹ tests 28
+ℹ suites 0
+ℹ pass 28
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 68416.448
+
+> obal-erp@0.2.0 test:adversarial
+> node qa/daily-adversarial.cjs && node --env-file=.env.qa qa/extreme-adversarial.mjs
+
+[
+  {
+    "name": "Efectivo corregido a transferencia exige acreditacion nueva",
+    "status": "PASS"
+  },
+  {
+    "name": "Transferencia sin verificar corregida a efectivo queda cobrada",
+    "status": "PASS"
+  },
+  {
+    "name": "Reporte mensual de OBAL no incluye pendientes de Facturas2",
+    "status": "PASS"
+  },
+  {
+    "name": "Venta de fin de mes se imputa al mes de Argentina",
+    "status": "PASS"
+  },
+  {
+    "name": "Importes de mostrador conservan centavos visibles",
+    "status": "PASS"
+  },
+  {
+    "name": "Transferencia futura al proveedor no cancela deuda hoy",
+    "status": "PASS"
+  },
+  {
+    "name": "Editar SKU no puede colisionar con codigo de lector de otro articulo",
+    "status": "PASS"
+  }
+]
+PASS invalid mass percent rejected -200
+PASS invalid mass percent rejected 1e+308
+evalmachine.<anonymous>:1
+ async function sendLocked(fresh=false){if(!pending){busy=false;return}busy=true;const current=pending;let submitting=false;const locked=[...document.querySelectorAll('#content button,#modal button')].filter(b=>!b.disabled);locked.forEach(b=>{b.disabled=true;b.setAttribute('aria-busy','true')});notice('Guardando…');try{let out=fresh?{confirmed:false}:await request('/api/commands/'+current.requestId);if(!out.confirmed){submitting=true;out=await request('/api/commands','POST',current);}accept(out);outbox.remove(current.requestId);pending=null;sessionStorage.removeItem(pendingKey);if(current.action==='checkout'){cart=[];activeOrder=null;localStorage.removeItem(draftKey);if(current.tabId)localStorage.removeItem('obal-draft:'+boot.user.id+':'+current.tabId)}else if(current.action==='saveCustomerOrder')customerDraft=null;if(current.action==='addCatalogOption'){const [key,value]=current.args,select=document.querySelector('[name="'+key+'"]');if(select)select.innerHTML='<option value="">Seleccionar…</option>'+options(catalogValues(key),String(value).trim());const input=document.getElementById('new-'+key);if(input)input.value='';}else{closeModal();render();}notice('');toast(out.message);if(out.saleId)modal('Venta confirmada',`<h2>${esc(out.saleId)}</h2><p>Venta, stock y cobro confirmados una sola vez.</p><button onclick="fiscalForm('${esc(out.saleId)}')">Comprobante</button>`);}catch(e){if(!submitting||!e.status||[408,429].includes(e.status)||e.status>=500)fetch('/api/operations/pending',{method:'POST',headers:{'Content-Type':'application/json','X-OBAL-Request':'1'},body:JSON.stringify({requestId:current.requestId,company:current.company})}).catch(()=>{});if(submitting&&e.status>=400&&e.status<500&&![401,408,429].includes(e.status)){localStorage.setItem('obal-rejected:'+boot.user.id,JSON.stringify(current));outbox.remove(current.requestId);pending=null;sessionStorage.removeItem(pendingKey);try{accept(await request('/api/state'))}catch{}notice('No se aplicó: '+e.message);toast(e.message);if(current.action==='checkout'){repriceCart();render()}}else notice(e.status===401?'Sesión vencida o acceso suspendido. Consultá a Dirección; la operación conserva su identificador.':'Respuesta pendiente. No repitas la venta: consultá el mismo intento.',true);}finally{busy=false;locked.forEach(b=>{b.disabled=false;b.removeAttribute('aria-busy')});if(!pending&&!recoveryBlocked){try{pending=outbox.list()[0]||null;if(pending)setTimeout(()=>sendPending(),0)}catch(e){recoveryBlocked=true;notice(e.message,true)}}}}
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            
+
+ReferenceError: fetch is not defined
+    at sendLocked (evalmachine.<anonymous>:1:1472)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async file:///Users/jota/Documents/ChatGPT/Obal/demo-obal/qa/extreme-adversarial.mjs:21:533
+
+Node.js v25.8.1

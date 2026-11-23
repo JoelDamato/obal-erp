@@ -24,5 +24,6 @@ async function runMaintenance(force){return tx(async c=>{
  await c.query("INSERT INTO obal_maintenance(id,detail) VALUES('reservations',$1) ON CONFLICT(id) DO UPDATE SET at=now(),detail=excluded.detail",[{released}]);
  await c.query("DELETE FROM obal_rate_limits WHERE expires_at<now()-interval '1 day'");
  await c.query("DELETE FROM obal_snapshots WHERE created_at<now()-interval '30 days' AND revision NOT IN (SELECT revision FROM obal_snapshots ORDER BY revision DESC LIMIT 100)");
+ await c.query("DELETE FROM obal_operational_events WHERE resolved_at IS NOT NULL AND at<now()-interval '30 days'");
  return {released,nextCheck:Date.now()+60000};
  });}

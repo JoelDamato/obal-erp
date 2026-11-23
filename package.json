@@ -21,7 +21,11 @@
     "test:adversarial": "node qa/daily-adversarial.cjs && node --env-file=.env.qa qa/extreme-adversarial.mjs",
     "test:load": "OBAL_QA_MULTIPROCESS=1 OBAL_QA_5000=1 node --env-file=.env.qa --test server/multiuser.test.mjs",
     "test:load:browser": "node --env-file=.env.qa qa/six-cash-browser.mjs",
-    "test:cash:exceptional": "node --env-file=.env.qa --test server/cash-exceptional.test.mjs && node --env-file=.env.qa qa/exceptional-browser.mjs"
+    "test:cash:exceptional": "node --env-file=.env.qa --test server/cash-exceptional.test.mjs && node --env-file=.env.qa qa/exceptional-browser.mjs",
+    "db:migrate:operations": "node scripts/migrate-operations.mjs",
+    "test:readiness": "node --env-file=.env.qa --test --test-concurrency=1 server/operations-readiness.test.mjs server/history-storage.test.mjs && node --env-file=.env.qa qa/readiness-browser.mjs",
+    "test:history": "OBAL_HISTORY_COMPACT=1 node --env-file=.env.qa qa/history-load.mjs",
+    "test:history:browser": "OBAL_QA_HISTORY=20000 node --env-file=.env.qa qa/six-cash-browser.mjs"
   },
   "engines": {
     "node": "24.x"

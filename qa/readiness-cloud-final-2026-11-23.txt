@@ -1,0 +1,10 @@
+✔ Cloud backup verifies ciphertext before pruning and uses only private access (1384.466167ms)
+✔ Failed cloud verification never prunes existing backups (998.457209ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2610.564917

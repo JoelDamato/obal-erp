@@ -1,0 +1,3 @@
+Preview 5000 rows ms: 564
+Atomic import 5000 rows ms: 2268
+PASS 5000-product migration: reconciled quantities, all-or-nothing batch, history and replay preserved.
