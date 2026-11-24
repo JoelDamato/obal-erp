@@ -1,0 +1,12 @@
+✔ Cloud backup verifies ciphertext before pruning and uses only private access (1351.634666ms)
+OBAL_BACKUP_FAILED {"stage":"verify-integrity","code":"Error","reason":"Integridad de respaldo incorrecta"}
+✔ Failed cloud verification never prunes existing backups (936.117792ms)
+✔ Request OIDC credentials reach upload, verification and retention without process mutation (923.963917ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3414.111417
