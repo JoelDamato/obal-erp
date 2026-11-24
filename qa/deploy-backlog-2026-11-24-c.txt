@@ -1,0 +1,53 @@
+Vercel CLI 58.4.0 (Node.js 24.22.3)
+Retrieving project…
+Deploying joeldamatos-projects/obal-erp
+Uploading [--------------------] (0.0B/2.9KB)
+Uploading [====================] (2.9KB/2.9KB)
+  Inspect         https://vercel.com/joeldamatos-projects/obal-erp/6hUASuwPqoSUKDiVkbtBjZAcGjkw
+▲ Production      https://obal-grmo17l9s-joeldamatos-projects.vercel.app
+Building…
+Building…
+Running build in Washington, D.C., USA (East) – iad1
+Build machine configuration: 2 cores, 8 GB
+Retrieving list of deployment files...
+Downloading 70 deployment files...
+Restored build cache from previous deployment (9Fa14krpcNHbbtUY7YUAas5iTo2R)
+npm warn Unknown env config "cache-dir". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+added 76 packages, and audited 77 packages in 2s
+20 packages are looking for funding
+run `npm fund` for details
+found 0 vulnerabilities
+Installing dependencies...
+npm warn Unknown env config "cache-dir". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+up to date in 467ms
+20 packages are looking for funding
+run `npm fund` for details
+Deploying outputs...
+[2K[1A[2K[G▲ Production      https://obal-grmo17l9s-joeldamatos-projects.vercel.app
+Completing…
+{
+  "status": "ok",
+  "deployment": {
+    "id": "dpl_6hUASuwPqoSUKDiVkbtBjZAcGjkw",
+    "url": "https://obal-grmo17l9s-joeldamatos-projects.vercel.app",
+    "inspectorUrl": "https://vercel.com/joeldamatos-projects/obal-erp/6hUASuwPqoSUKDiVkbtBjZAcGjkw",
+    "readyState": "READY",
+    "target": "production",
+    "deploymentApiUrl": "https://api.vercel.com/v13/deployments/dpl_6hUASuwPqoSUKDiVkbtBjZAcGjkw"
+  },
+  "message": "Deployment obal-grmo17l9s-joeldamatos-projects.vercel.app ready.",
+  "next": [
+    {
+      "command": "vercel curl https://obal-grmo17l9s-joeldamatos-projects.vercel.app",
+      "when": "Verify deployment, including when Deployment Protection is enabled"
+    },
+    {
+      "command": "vercel inspect obal-grmo17l9s-joeldamatos-projects.vercel.app --scope joeldamatos-projects",
+      "when": "Inspect deployment"
+    },
+    {
+      "command": "vercel deploy --prod --scope joeldamatos-projects",
+      "when": "Promote to production"
+    }
+  ]
+}

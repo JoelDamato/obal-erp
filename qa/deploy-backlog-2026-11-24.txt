@@ -1,0 +1,67 @@
+Vercel CLI 58.4.0 (Node.js 24.22.3)
+Retrieving project…
+Deploying joeldamatos-projects/obal-erp
+Uploading [--------------------] (0.0B/200.1KB)
+Uploading [=====---------------] (53.4KB/200.1KB)
+Uploading [==========----------] (107.4KB/200.1KB)
+Uploading [================----] (160.2KB/200.1KB)
+Uploading [====================] (200.1KB/200.1KB)
+  Inspect         https://vercel.com/joeldamatos-projects/obal-erp/CnGXcyDgA8CYD9bKFSpjyJZU43w9
+▲ Production      https://obal-mc19vspvb-joeldamatos-projects.vercel.app
+Building…
+Building…
+Running build in Washington, D.C., USA (East) – iad1
+Build machine configuration: 2 cores, 8 GB
+Retrieving list of deployment files...
+Downloading 70 deployment files...
+Restored build cache from previous deployment (9NZPFrhkWTxzstUQjLmvQgFyqnQx)
+Running "vercel build"
+Vercel CLI 66.6.0
+Running "install" command: `npm ci`...
+npm warn Unknown env config "cache-dir". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+added 76 packages, and audited 77 packages in 2s
+20 packages are looking for funding
+run `npm fund` for details
+found 0 vulnerabilities
+Installing dependencies...
+npm warn Unknown env config "cache-dir". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+up to date in 381ms
+20 packages are looking for funding
+run `npm fund` for details
+Build Completed in /vercel/output [7s]
+Deploying outputs...
+[2K[1A[2K[G▲ Production      https://obal-mc19vspvb-joeldamatos-projects.vercel.app
+Completing…
+{
+  "status": "ok",
+  "deployment": {
+    "id": "dpl_CnGXcyDgA8CYD9bKFSpjyJZU43w9",
+    "url": "https://obal-mc19vspvb-joeldamatos-projects.vercel.app",
+    "inspectorUrl": "https://vercel.com/joeldamatos-projects/obal-erp/CnGXcyDgA8CYD9bKFSpjyJZU43w9",
+    "readyState": "READY",
+    "target": "production",
+    "deploymentApiUrl": "https://api.vercel.com/v13/deployments/dpl_CnGXcyDgA8CYD9bKFSpjyJZU43w9"
+  },
+  "message": "Deployment obal-mc19vspvb-joeldamatos-projects.vercel.app ready.",
+  "next": [
+    {
+      "command": "vercel curl https://obal-mc19vspvb-joeldamatos-projects.vercel.app",
+      "when": "Verify deployment, including when Deployment Protection is enabled"
+    },
+    {
+      "command": "vercel inspect obal-mc19vspvb-joeldamatos-projects.vercel.app --scope joeldamatos-projects",
+      "when": "Inspect deployment"
+    },
+    {
+      "command": "vercel deploy --prod --scope joeldamatos-projects",
+      "when": "Promote to production"
+    }
+  ]
+}
+╭──────────────────────────────────────────────────────────────────────────────╮
+│                                                                              │
+│                     Update available! v58.4.0 ≫ v66.6.0                      │
+│   Changelog: https://github.com/vercel/vercel/releases/tag/vercel%4066.6.0   │
+│                   Run `npm i -g vercel@latest` to update.                    │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯

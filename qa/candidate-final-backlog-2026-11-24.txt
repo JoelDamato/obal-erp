@@ -1,0 +1,7 @@
+/api/state 401
+/api/auth/sign-in/email 200
+/api/state 200
+/api/prices/snapshot?company=Obal 200
+/index.html 200
+/api/auth/sign-out 200
+PASS final candidate: authentication required, Scalo login/logout, 8 sample products and 4 sales preserved, price-only export, current assets.

@@ -1,0 +1,2 @@
+Published operations status: {"checkedAt":"2026-11-24T21:03:20.157Z","events":[],"metrics":{"operations":0,"p95_ms":null,"max_ms":null},"backup":{"status":"ok","message":"Último respaldo verificado.","at":"2026-11-24T21:02:22.559Z"},"maintenance":"2026-11-24T21:02:21.319Z","fiscal":[],"migrations":[],"externalAlertsConfigured":false}
+PASS: public build, protected state, Scalo login, preserved 8 products / 4 sales, price-only export and published guides.

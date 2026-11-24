@@ -33,3 +33,10 @@ Tras recibir insumos todavía se debe implementar/adaptar emisión fiscal real y
 
 ENTREGA AL CLIENTE
 Pedido posterior de Joel: preparar invitaciones Dirección para crombye@gmail.com y Andreavschulze27@gmail.com, documento de cambios y mensajes. NO ENVIAR email ni WhatsApp hasta aprobación explícita del contenido por Joel. Enlaces privados fuera del repositorio versionado y del documento compartido. Documento revisado visualmente, cinco páginas.
+
+CIERRE DE PUBLICACIÓN
+Publicado en https://obal.scalo.tech/ el 24/11/2026: deployment dpl_7JRcZSAqkVRuXLXc9YFtBhPNtGXW, assets 20261124-01.
+Se corrigió la propagación de credenciales temporales por petición para el respaldo privado. Verificado en el dominio publicado: HTTP 200, saved=true, verified=true, revisión 93, 112937 bytes. Se descargó el archivo cifrado, se verificó su hash y se descifró/validó su contenido antes de confirmar el respaldo. El panel operativo indica último respaldo verificado al 24/11/2026 18:02 hora argentina.
+Tres pruebas específicas cubren verificación antes de retención, fallo sin borrar respaldos anteriores y propagación de OIDC sin mutar variables globales.
+Prueba final de producción: autenticación obligatoria, login/logout de Scalo, ocho productos y cuatro ventas conservados, exportación limitada a precios y nuevas guías accesibles. No se crearon movimientos comerciales en producción.
+Invitaciones de Javier y Andrea verificadas pendientes, Dirección y ambas empresas; vencen el 27/11/2026 a las 17:46 hora argentina. Emails individuales y mensaje para Obal | Scalo preparados, sin enviar. Revisar vigencia antes del envío posterior a la aprobación de Joel.

@@ -1,0 +1,4 @@
+{
+  code: 'UNAVAILABLE',
+  message: 'No se pudo confirmar con el servidor. Conservá el borrador y reintentá la misma operación.'
+}
