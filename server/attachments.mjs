@@ -2,7 +2,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {pool,AppError} from './db.mjs';
 import {permit} from './auth.mjs';
 export async function detachEvidence(client,payload){
- for(const key of ['requests','movements','costReviews'])for(const row of payload[key]||[]){
+ for(const key of ['requests','movements','costReviews','receipts'])for(const row of payload[key]||[]){
   if(typeof row.photo!=='string'||!row.photo.startsWith('data:'))continue;
   const m=row.photo.match(/^data:(image\/(?:png|jpeg|webp)|application\/pdf);base64,([A-Za-z0-9+/=]+)$/);if(!m||!['Obal','Villa Allende'].includes(row.company))throw new AppError(422,'INVALID_EVIDENCE','Adjunto o empresa inválidos');
   const bytes=Buffer.from(m[2],'base64');if(bytes.length>1e6)throw new AppError(422,'EVIDENCE_TOO_LARGE','Adjunto de hasta 1 MB');

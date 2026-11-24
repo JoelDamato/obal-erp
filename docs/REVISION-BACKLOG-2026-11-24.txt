@@ -1,0 +1,35 @@
+OBAL — revisión de 38 tareas recibidas el 24/11/2026
+
+Nave / comparación de posnet omitida por pedido expreso de Joel. No se enviaron mensajes a clientes.
+
+NUEVO IMPLEMENTADO
+- Depósito: consulta restringida en servidor, sin precios/costos ni datos comerciales; observaciones persistentes, revisión por Compras/Dirección, sin movimientos de stock.
+- Precios portables sin conexión: descarga de HTML, instantánea limitada a catálogo comercial, empresa/fecha, cantidades y reventa. No procesa operaciones offline.
+- Cambios de precios del día y sobrecostos pendientes en Resumen. Fórmula de reposición visible. Historial inferior de caja plegado.
+- Carga IA/migración de nuevos artículos conserva marca, color, variante adicional, descripción y límites; validación de límites/cantidades/alias. Prompt estándar publicado.
+- Recepción adjunta foto/PDF privado, sin duplicar recepción ni stock en reintentos.
+- IVA de referencia por artículo y desglose ilustrativo congelado en venta. No habilita emisión fiscal real.
+- Ficha privada de personal ampliada, sin crear pagos al guardar.
+- Ocho productos de muestra completados sólo en atributos ilustrativos; precios, cantidades y operaciones preservados.
+- Guía de pruebas físicas, cheques/caja y backlog filtrable de 38 IDs.
+
+HALLAZGOS Y CORRECCIONES
+La prueba de navegador detectó que los nuevos comandos no estaban en el puente autenticado del frontend. Se agregaron saveStockObservation, resolveStockObservation y saveProductTax. También se evita renderizar vistas intermedias durante la carga, que en Depósito intentaban leer precios ocultos.
+
+VALIDACIÓN
+npm test: 33 pruebas servidor y 4 de outbox/sincronización aprobadas, más suites de reglas y adversariales.
+Navegador: Depósito, observación, denegación de precios, descarga offline con 110 unidades y reventa, fórmula, historial plegado, reporte diario y guías.
+Navegador general: 17 vistas en 1440, 390 y 360 px; roles, invitaciones, respuesta perdida + cierre/reapertura = una venta y un descuento de stock.
+Carga: seis cajas autenticadas, 5000 productos y 20000 ventas históricas añadidas. 18 ventas únicas en tres tandas, stock exacto y caja total 13560. Confirmación 673–3126 ms. Son mediciones de QA local contra Neon, no SLA de internet del local.
+
+OPERACIÓN
+Backup cifrado de producción antes del cambio: revisión 92. Migración 006 aditiva de rol aplicada en QA, desarrollo, restauración y producción; no activa ni modifica usuarios.
+Guarda independiente: scripts/fill-demo-attributes.mjs valida los ocho códigos/nombres conocidos y no toca cantidades/precios/ventas.
+
+PENDIENTES EXTERNOS Y TRABAJO POSTERIOR
+Indicadores Javier; contacto/datos contador; políticas de devoluciones y excepciones; catálogo, saldos y exportación Flexxus; tablero Florencia/hoja mensual no encontrados en búsqueda inequívoca de Drive/local; equipos y pruebas de Dylan; responsables de alertas y salida.
+No hay sesión Flexxus/TeamViewer visible al revisar superficies. Auditoría profunda pendiente de acceso.
+Tras recibir insumos todavía se debe implementar/adaptar emisión fiscal real y adaptador de ventas históricas, homologar, ensayar migración/contingencia e imprimir con hardware real. Conteo aleatorio queda para pulido/soporte.
+
+ENTREGA AL CLIENTE
+Pedido posterior de Joel: preparar invitaciones Dirección para crombye@gmail.com y Andreavschulze27@gmail.com, documento de cambios y mensajes. NO ENVIAR email ni WhatsApp hasta aprobación explícita del contenido por Joel. Enlaces privados fuera del repositorio versionado y del documento compartido. Documento revisado visualmente, cinco páginas.

@@ -1,0 +1,33 @@
+
+> obal-erp@0.2.0 test:rules
+> node verify.cjs && node verify-operations.cjs && node verify-adversarial.cjs && node verify-next.cjs
+
+PASS: all 14 views render; incoming quantities, stock movement, company isolation, local persistence.
+PASS: migration preserves legacy prices; four lists; lowest normalized price across any list; mixed-list sale; variant stock deduction; resale without hard-coded minimum.
+PASS: demand excludes out-of-stock days, skips closed Sundays, excludes overdue receipts, zero need creates no order; enriched views render.
+PASS: usual supplier default; per-company override; grouped purchase orders retain chosen supplier and edited cost without changing stock.
+PASS: unified Stock; bulk creation, preview validation, reserved stock protection, duplicate rejection.
+PASS: next future delivery, formula wait recalculation, supplier switching, company isolation.
+PASS: 5,000-product pagination, full-catalog search and sidebar preference persistence.
+PASS: replenishment limits, filters, manual quantity to order, retained selection and 5,000-row pagination.
+PASS: automatic quantity tiers, accumulated cart, customer resale, shortage trace and incoming quantities, habitual supplier and new views.
+PASS: confirmed pending stock/cash, invoice idempotency, documentary filters, consolidation and duplicate-order guard.
+PASS: new product planning, brand snapshot, forecast persistence, export visibility and review coverage.
+PASS: overview and finance render in all modes; consolidated sales/purchases/payments remain invariant when filtering or linking invoices.
+PASS: partial purchase without invoice moves stock; repeated invoice linking preserves stock/payments; purchase breakdown, filters and company isolation.
+PASS: example totals and documentary breakdown; reload is idempotent; stock net +270.
+PASS: negative stock, automatic pricing, sale/invoice idempotency, payment correction, cashier sessions, independent approval, closing snapshot, cheque replacement/debit, supplier debt, count cutoff, Central/company/role guards, persistence and new views.
+PASS: payment replay, overlapping counts, legacy Central guard, purchasing permissions, integer receipt, invoice linking, fee snapshot, separate operator drafts and covered/overdue cheque debt.
+PASS Central cannot edit stock limits
+PASS Cashier cannot edit stock limits
+PASS Negative reservation rejected
+PASS Repeated mass price approval applies once
+PASS Stale price preview rejected
+PASS Negative purchase quantity rejected
+PASS Repeated purchase submit applies once
+PASS Other company reservation cannot be released
+PASS Other company sale cannot be returned
+PASS Other company order cannot be edited
+PASS async stock adjustment rejects a changed company
+PASS: multiline order, deposit once, final cash net of advance, monthly receipt reconciliation, partial delivery no stock duplicate, reservation expiry and authorized extension, internal transfer invariant, commercial vs historical cost, general expense replay.
+PASS: CSV validation and bonus receipt stock once, effective acquisition cost without repricing.

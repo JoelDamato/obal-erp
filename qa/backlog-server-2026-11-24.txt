@@ -1,0 +1,13 @@
+✔ Depot is stock-only; observations and review preserve quantities and retry exactly once (2392.384666ms)
+✔ IA catalog includes brand/color/limits, rejects invalid limits; migration validates same fields (1011.487458ms)
+✔ Employee reference fields are private, do not create payments, and invalid dates reject (1022.607583ms)
+✔ VAT is a frozen illustrative snapshot, sale totals and retry do not change (2430.560916ms)
+✔ Receiving evidence is private, and retries do not add stock again (968.066875ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8541.06925

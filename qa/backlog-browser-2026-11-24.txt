@@ -1,0 +1,3 @@
+Ready Depósito
+Ready Dirección
+PASS backlog browser: stock-only depósito, observation persistence, forbidden export, mobile, offline download/search/quantity/resale, formula visibility, collapsed sales, daily price report, guide links.

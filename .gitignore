@@ -17,3 +17,6 @@ test-results/
 playwright-report/
 
 qa/*.png
+qa/doc-render-*/
+qa/offline-prices-test.html
+qa/qa-server-*.txt

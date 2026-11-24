@@ -1,6 +1,6 @@
 // Only the current order, deposit and cash session are needed to confirm a sale.
 // History remains authoritative in state plus its immutable history blocks.
-export const emptyCheckoutCollections=['sales','movements','audit','orders','receipts','expenses','staff','staffPayments','requests','cheques','countSessions','cashApprovals','customerOrders','customerPayments','generalExpenses','transfers','supplierQuotes','priceHistory','returnCases','locationMoves','costReviews','alerts'];
+export const emptyCheckoutCollections=['stockObservations','sales','movements','audit','orders','receipts','expenses','staff','staffPayments','requests','cheques','countSessions','cashApprovals','customerOrders','customerPayments','generalExpenses','transfers','supplierQuotes','priceHistory','returnCases','locationMoves','costReviews','alerts'];
 export const prependCollections=['sales','movements','audit','alerts','locationMoves'];
 export const updateCollections=['customerOrders','customerPayments'];
 export function checkoutProjection(){

@@ -1,0 +1,11 @@
+Login and catalogue ms: 2909
+Login and catalogue ms: 1430
+Login and catalogue ms: 1364
+Login and catalogue ms: 1477
+Login and catalogue ms: 1361
+Login and catalogue ms: 1401
+Browser confirmations wave 1: [{"box":1,"ms":3126,"id":"V-420005"},{"box":2,"ms":1163,"id":"V-420001"},{"box":3,"ms":2167,"id":"V-420003"},{"box":4,"ms":1705,"id":"V-420002"},{"box":5,"ms":724,"id":"V-420000"},{"box":6,"ms":2615,"id":"V-420004"}]
+Browser confirmations wave 2: [{"box":1,"ms":1143,"id":"V-420007"},{"box":2,"ms":1601,"id":"V-420008"},{"box":3,"ms":673,"id":"V-420006"},{"box":4,"ms":2064,"id":"V-420009"},{"box":5,"ms":2500,"id":"V-420010"},{"box":6,"ms":2965,"id":"V-420011"}]
+Browser confirmations wave 3: [{"box":1,"ms":1652,"id":"V-420014"},{"box":2,"ms":2096,"id":"V-420015"},{"box":3,"ms":3016,"id":"V-420017"},{"box":4,"ms":732,"id":"V-420012"},{"box":5,"ms":1166,"id":"V-420013"},{"box":6,"ms":2570,"id":"V-420016"}]
+Historical fixture sales: 20011
+PASS browser: 6 authenticated cashiers, 5000 products, 18 distinct sales, all stocks exact, cash=13560, no JS errors. Timings ms: [[3126,1163,2167,1705,724,2615],[1143,1601,673,2064,2500,2965],[1652,2096,3016,732,1166,2570]]
