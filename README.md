@@ -1,9 +1,17 @@
-# OBAL ERP — estado vigente al 20/11/2026
+# OBAL ERP — estado vigente al 24/11/2026
 
-Publicado: https://obal.scalo.tech. Acceso real restringido; solo Scalo habilitado.
+Publicado: https://obal.scalo.tech. Acceso real restringido por usuario, rol y empresa.
 Facturación fiscal real pendiente de configuración, implementación y homologación.
 
-Estado, pruebas, backups y pendientes: [docs/ESTADO-2026-11-20.txt](docs/ESTADO-2026-11-20.txt).
+Estado, pruebas, backups y pendientes: [revisión del 24/11](docs/REVISION-BACKLOG-2026-11-24.txt).
+Documento visual para el cliente: [cambios y validaciones](docs/CAMBIOS-2026-11-24.html).
+
+Incluye Depósito con permisos limitados, precios portables, carga masiva revisada,
+recepciones con evidencia, cierre autorizado de cajas y respaldo privado verificado.
+Prueba aprobada con seis cajas, 5.000 productos y 20.000 ventas históricas de ensayo.
+Usar Node.js 24 y `npm ci`. Solicitar credenciales de desarrollo/QA por canal privado;
+la plantilla `.env.example` no incluye conexiones reales. Los accesos de los dueños
+se gestionan desde el sistema, independientemente del acceso a este repositorio.
 
 - `npm start`: localhost:8765 con base **obal_dev**, separada del sitio publicado.
 - `npm test`: regresiones, recuperación local y backend contra **obal_qa**.
