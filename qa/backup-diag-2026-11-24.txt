@@ -1,0 +1,11 @@
+✔ Cloud backup verifies ciphertext before pruning and uses only private access (1413.890666ms)
+OBAL_BACKUP_FAILED {"stage":"verify-integrity","code":"Error"}
+✔ Failed cloud verification never prunes existing backups (1014.671375ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2626.913875
