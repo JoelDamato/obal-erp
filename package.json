@@ -10,6 +10,7 @@
     "db:backup": "node scripts/backup.mjs",
     "test": "npm run test:rules && npm run test:outbox && npm run test:server && npm run test:adversarial",
     "db:migrate:auth": "node scripts/migrate-auth.mjs",
+    "db:migrate:invite-expiry": "node scripts/migrate-invite-expiry.mjs",
     "access:scalo": "node scripts/provision-scalo.mjs",
     "test:rules": "node verify.cjs && node verify-operations.cjs && node verify-adversarial.cjs && node verify-next.cjs",
     "test:server": "node --env-file=.env.qa --test --test-concurrency=1 server/*.test.mjs",
