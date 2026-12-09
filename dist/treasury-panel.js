@@ -1,0 +1,164 @@
+// Panel mensual de tesorería (pedido de Javier, 09/12/2026).
+// Proyectado vs real por cuenta (caja OBAL, caja DEMO, Bancor, Santander, Mercado Pago),
+// saldo inicial arrastrado del mes anterior y vencimientos. Sólo Dirección y Administración.
+// Las acciones se ejecutan también en el servidor (command-engine): sin DOM obligatorio.
+const TP_ACCOUNTS=[
+ {key:'OBAL|Efectivo',unit:'OBAL',account:'Efectivo',label:'Caja OBAL'},
+ {key:'DEMO|Efectivo',unit:'DEMO',account:'Efectivo',label:'Caja DEMO'},
+ {key:'OBAL|Bancor',unit:'OBAL',account:'Bancor',label:'Bancor'},
+ {key:'OBAL|Santander',unit:'OBAL',account:'Santander',label:'Santander'},
+ {key:'OBAL|Mercado Pago',unit:'OBAL',account:'Mercado Pago',label:'Mercado Pago'}
+];
+const TP_CATEGORIES={Ingreso:['Ventas','Cobros de clientes','Otros ingresos'],Egreso:['Cheques','Impuestos','Servicios','Sueldos y cargas sociales','Proveedores','Alquiler','Gastos varios']};
+let tpTab=(()=>{try{return sessionStorage.getItem('obal-treasury-tab')||'panel'}catch{return 'panel'}})();
+let tpMonth=null,tpUnit='Todas',tpCategory='Todas';
+
+function tpRole(){return !!user&&['Dirección','Administración'].includes(user.role)}
+function tpCurrentMonth(){return tpMonth||opToday().slice(0,7)}
+function tpValidMonth(m){return /^\d{4}-(0[1-9]|1[0-2])$/.test(m||'')}
+function tpValidDate(d){return /^\d{4}-\d{2}-\d{2}$/.test(d||'')&&Number.isFinite(Date.parse(d+'T12:00:00Z'))&&new Date(d+'T12:00:00Z').toISOString().slice(0,10)===d}
+function tpShiftMonth(m,delta){const [y,mo]=m.split('-').map(Number);const d=new Date(Date.UTC(y,mo-1+delta,1));return d.toISOString().slice(0,7)}
+function tpMonthLabel(m){const [y,mo]=m.split('-').map(Number);return new Date(Date.UTC(y,mo-1,15)).toLocaleDateString('es-AR',{month:'long',year:'numeric',timeZone:'UTC'})}
+function tpAccount(unit,account){return TP_ACCOUNTS.find(a=>a.unit===unit&&a.account===account)}
+function tpEntries(){return (db.treasuryEntries||[]).filter(x=>x.company===co())}
+function tpOpening(month){return (db.treasuryOpenings||[]).find(x=>x.company===co()&&x.month===month)}
+function tpAmount(n){return Math.round(Number(n)*100)/100}
+
+// Cheques emitidos desde «Pagar proveedor» entran solos: no se cargan dos veces.
+function tpChequeRows(month){
+ return (db.cheques||[]).filter(c=>c.company===co()&&!c.exampleBatch&&!String(c.id).startsWith('CH-EJ-')&&['Pendiente','Debitado'].includes(c.state)).map(c=>{
+  const bankName=(db.bankAccounts||[]).find(b=>b.id===c.bank)?.name||'';
+  const account=/santander/i.test(bankName)?'Santander':/mercado/i.test(bankName)?'Mercado Pago':/bancor|córdoba|cordoba/i.test(bankName)?'Bancor':null;
+  const realDate=c.state==='Debitado'?String(c.debitedAt||'').slice(0,10):null;
+  return {id:c.id,fromCheque:true,company:c.company,month:(realDate||c.due).slice(0,7),date:c.due,kind:'Egreso',unit:'OBAL',account:account||'Sin cuenta',category:'Cheques',concept:'Cheque '+(c.reference||'')+' · '+(c.supplier||''),projected:c.amount,real:c.state==='Debitado'?c.amount:null,realDate,state:c.state==='Debitado'?'Realizado':'Proyectado'};
+ }).filter(r=>r.month===month);
+}
+function tpRows(month){return [...tpEntries().filter(x=>x.month===month&&x.state!=='Anulado'),...tpChequeRows(month)]}
+function tpKey(r){return r.unit+'|'+r.account}
+
+// Saldo inicial: el guardado del mes o, si no hay, el cierre real del mes anterior (arrastre).
+function tpOpeningBalances(month,depth=0){
+ const saved=tpOpening(month);if(saved)return {balances:saved.balances,source:'saved',record:saved};
+ if(depth<24&&(tpOpening(tpShiftMonth(month,-1))||tpEntries().some(x=>x.month===tpShiftMonth(month,-1)))){
+  const prev=tpOpeningBalances(tpShiftMonth(month,-1),depth+1),close=tpClose(tpShiftMonth(month,-1),prev.balances);
+  return {balances:close,source:'carried',from:prev.source};
+ }
+ return {balances:Object.fromEntries(TP_ACCOUNTS.map(a=>[a.key,0])),source:'empty'};
+}
+function tpClose(month,opening){const out={...opening};for(const r of tpRows(month)){if(r.state!=='Realizado')continue;const k=tpKey(r);out[k]=tpAmount((out[k]||0)+(r.kind==='Ingreso'?1:-1)*r.real)}return out}
+
+function tpSummary(month){
+ const opening=tpOpeningBalances(month),rows=tpRows(month).filter(r=>tpUnit==='Todas'||r.unit===tpUnit);
+ const accounts=TP_ACCOUNTS.filter(a=>tpUnit==='Todas'||a.unit===tpUnit);
+ const per=Object.fromEntries(accounts.map(a=>[a.key,{opening:opening.balances[a.key]||0,inReal:0,outReal:0,inPending:0,outPending:0}]));
+ const other={opening:0,inReal:0,outReal:0,inPending:0,outPending:0};
+ let inProjected=0,outProjected=0;
+ for(const r of rows){
+  if(r.kind==='Ingreso')inProjected+=r.projected;else outProjected+=r.projected;
+  const p=per[tpKey(r)]||other;
+  if(r.state==='Realizado'){if(r.kind==='Ingreso')p.inReal+=r.real;else p.outReal+=r.real}
+  else{if(r.kind==='Ingreso')p.inPending+=r.projected;else p.outPending+=r.projected}
+ }
+ const all=[...Object.values(per),other],sum=k=>tpAmount(all.reduce((n,p)=>n+p[k],0));
+ const openingTotal=sum('opening'),real=tpAmount(sum('inReal')-sum('outReal')),pending=tpAmount(sum('inPending')-sum('outPending'));
+ return {opening,accounts,per,other,inProjected:tpAmount(inProjected),outProjected:tpAmount(outProjected),netProjected:tpAmount(inProjected-outProjected),openingTotal,today:tpAmount(openingTotal+real),close:tpAmount(openingTotal+real+pending),rows};
+}
+function tpDueLabel(d){const today=opToday();if(d<today)return 'Vencido';if(d===today)return 'Hoy';return (Date.parse(d+'T12:00:00Z')-Date.parse(today+'T12:00:00Z'))<=7*86400000?'Próximos 7 días':'Programado'}
+
+function tpPanel(){
+ const month=tpCurrentMonth(),s=tpSummary(month);
+ const accountName=r=>tpAccount(r.unit,r.account)?.label||r.account;
+ const pending=s.rows.filter(r=>r.state==='Proyectado'&&r.kind==='Egreso').sort((a,b)=>a.date.localeCompare(b.date));
+ const pendingIn=s.rows.filter(r=>r.state==='Proyectado'&&r.kind==='Ingreso').sort((a,b)=>a.date.localeCompare(b.date));
+ const listed=s.rows.filter(r=>tpCategory==='Todas'||r.category===tpCategory).sort((a,b)=>a.date.localeCompare(b.date)||a.kind.localeCompare(b.kind));
+ const actions=r=>r.fromCheque?'<small>Desde cheques de proveedores</small>':r.state==='Proyectado'?`<button onclick="tpConfirmForm('${r.id}')">${r.kind==='Ingreso'?'Marcar cobrado':'Marcar pagado'}</button><button onclick="tpEntryForm('${r.id}')">Editar</button><button onclick="tpChangeForm('${r.id}','annul')">Anular</button>`:`<button onclick="tpChangeForm('${r.id}','reopen')">Deshacer</button>`;
+ const sourceNote={saved:'Saldo inicial cargado para este mes.',carried:'Arrastre automático: cierre real del mes anterior. Confirmalo o corregilo con «Saldo inicial».',empty:'Falta cargar el saldo inicial de este mes.'}[s.opening.source];
+ return `<section class="card"><div class="actions" style="flex-wrap:wrap;gap:8px;align-items:end">
+  <label class="field">Mes<input type="month" value="${month}" onchange="if(tpValidMonth(this.value)){tpMonth=this.value;views.treasury()}"></label>
+  <label class="field">Unidad<select onchange="tpUnit=this.value;views.treasury()">${options(['Todas','OBAL','DEMO'],tpUnit)}</select></label>
+  <button onclick="tpOpeningForm()">Saldo inicial</button><button onclick="tpCopyForm()">Copiar mes anterior</button>
+ </div></section>
+ <div class="grid tp-stats" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">${stat('Saldo inicial · caja + bancos',money(s.openingTotal),sourceNote)}${stat('Flujo neto proyectado',money(s.netProjected),'Ingresos menos egresos proyectados')}${stat('Disponibilidad estimada al cierre',money(s.close),'Lo real a hoy más lo que falta cobrar y pagar')}</div>
+ <div class="grid tp-stats" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">${stat('Ingresos proyectados',money(s.inProjected),'Del mes, cobrados y por cobrar')}${stat('Egresos proyectados',money(s.outProjected),'Del mes, pagados y por pagar')}${stat('Saldo real hoy',money(s.today),'Saldo inicial más lo cobrado y pagado')}</div>
+ <section class="card"><h3>Saldos por cuenta · ${esc(tpMonthLabel(month))}</h3>${table(['CUENTA','SALDO INICIAL','COBRADO','PAGADO','SALDO HOY','POR COBRAR','POR PAGAR','ESTIMADO AL CIERRE'],[...s.accounts.map(a=>[a.label,s.per[a.key]]),...((s.other.inReal||s.other.outReal||s.other.inPending||s.other.outPending)?[['Sin cuenta asignada',s.other]]:[])].map(([label,p])=>`<tr><td>${esc(label)}</td><td>${money(p.opening)}</td><td>${money(p.inReal)}</td><td>${money(p.outReal)}</td><td><b>${money(tpAmount(p.opening+p.inReal-p.outReal))}</b></td><td>${money(p.inPending)}</td><td>${money(p.outPending)}</td><td>${money(tpAmount(p.opening+p.inReal-p.outReal+p.inPending-p.outPending))}</td></tr>`))}</section>
+ <section class="card"><h3>Próximos vencimientos (por pagar)</h3>${pending.length?table(['FECHA','CONCEPTO','RUBRO','UNIDAD','CUENTA','IMPORTE','ESTADO',''],pending.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.concept)}</td><td>${esc(r.category)}</td><td>${esc(r.unit)}</td><td>${esc(accountName(r))}</td><td>${money(r.projected)}</td><td>${tpDueLabel(r.date)}</td><td>${actions(r)}</td></tr>`)):'<p class="muted">No hay pagos pendientes en este mes.</p>'}</section>
+ ${pendingIn.length?`<section class="card"><h3>Cobros esperados</h3>${table(['FECHA','CONCEPTO','RUBRO','UNIDAD','CUENTA','IMPORTE',''],pendingIn.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.concept)}</td><td>${esc(r.category)}</td><td>${esc(r.unit)}</td><td>${esc(accountName(r))}</td><td>${money(r.projected)}</td><td>${actions(r)}</td></tr>`))}</section>`:''}
+ <section class="card"><h3>Movimientos del mes</h3><label class="field">Rubro<select onchange="tpCategory=this.value;views.treasury()">${options(['Todas',...TP_CATEGORIES.Ingreso,...TP_CATEGORIES.Egreso],tpCategory)}</select></label>${table(['FECHA','TIPO','CONCEPTO','RUBRO','UNIDAD','CUENTA','PROYECTADO','REAL','ESTADO',''],listed.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.kind)}</td><td>${esc(r.concept)}</td><td>${esc(r.category)}</td><td>${esc(r.unit)}</td><td>${esc(accountName(r))}</td><td>${money(r.projected)}</td><td>${r.real==null?'—':money(r.real)}<small>${esc(r.realDate||'')}</small></td><td>${esc(r.state==='Realizado'?(r.kind==='Ingreso'?'Cobrado':'Pagado'):'Pendiente')}</td><td>${actions(r)}</td></tr>`))}<p class="muted">Una obligación se agenda primero y el pago real se confirma después, sobre el mismo renglón: nunca se duplica el movimiento. Los cheques emitidos desde «Pagar proveedor» aparecen solos.</p></section>`;
+}
+
+function tpEntryForm(id){if(!operationalPermission('admin'))return;const r=id?tpEntries().find(x=>x.id===id):null;if(id&&(!r||r.state!=='Proyectado'))return toast('Sólo se editan movimientos pendientes');const kind=r?.kind||'Egreso';
+ modal(r?'Editar movimiento':'Cargar movimiento',`<form onsubmit="saveTreasuryEntry(event,'${r?.id||''}')"><input type="hidden" name="requestId" value="${opId('REQ')}"><div class="form-grid">
+ ${field('Tipo',`<select name="kind" onchange="this.form.category.innerHTML=(TP_CATEGORIES[this.value]||[]).map(c=>'<option>'+c+'</option>').join('')">${options(['Egreso','Ingreso'],kind)}</select>`)}
+ ${field('Rubro',`<select name="category">${options(TP_CATEGORIES[kind],r?.category)}</select>`)}
+ ${field('Concepto',inp('concept',r?.concept||'','text','required maxlength="120"'),true)}
+ ${field('Fecha prevista',inp('date',r?.date||opToday(),'date','required'))}
+ ${field('Importe proyectado',inp('projected',r?.projected??'','number','min="0.01" step=".01" required'))}
+ ${field('Cuenta',`<select name="account">${TP_ACCOUNTS.map(a=>`<option value="${a.key}" ${r&&tpKey(r)===a.key?'selected':''}>${esc(a.label)}</option>`).join('')}</select>`)}
+ </div><p class="muted">DEMO opera sólo en efectivo (Caja DEMO). Cheques: los emitidos desde «Pagar proveedor» ya aparecen solos; cargá acá sólo los que no estén en el sistema.</p><button class="primary">Guardar</button></form>`)}
+function saveTreasuryEntry(e,id){const f=values(e);if(!operationalPermission('admin'))return;
+ const acc=TP_ACCOUNTS.find(a=>a.key===f.account),amount=tpAmount(f.projected);
+ if(!['Ingreso','Egreso'].includes(f.kind)||!TP_CATEGORIES[f.kind].includes(f.category)||!acc||!f.concept?.trim()||f.concept.length>120||!tpValidDate(f.date)||!Number.isFinite(amount)||amount<=0||amount>1e12)return toast('Revisá tipo, rubro, cuenta, fecha e importe');
+ const list=db.treasuryEntries||(db.treasuryEntries=[]);
+ const data={kind:f.kind,category:f.category,concept:f.concept.trim(),date:f.date,month:f.date.slice(0,7),unit:acc.unit,account:acc.account,projected:amount};
+ if(id){const r=list.find(x=>x.id===id&&x.company===co());if(!r||r.state!=='Proyectado')return toast('Sólo se editan movimientos pendientes');Object.assign(r,data);r.history.push({at:opNow(),by:user.name,event:'Editado'});log('Tesorería · movimiento editado',r.id+' · '+money(amount));return finish('Movimiento actualizado')}
+ if(f.requestId&&list.some(x=>x.requestId===f.requestId))return toast('Este movimiento ya fue cargado');
+ const row={id:opId('TES'),requestId:f.requestId||null,company:co(),...data,real:null,realDate:null,state:'Proyectado',origin:'manual',by:user.name,at:opNow(),history:[{at:opNow(),by:user.name,event:'Cargado'}]};
+ list.push(row);log('Tesorería · movimiento cargado',row.id+' · '+row.kind+' · '+money(amount));tpMonth=row.month;finish('Movimiento cargado')}
+
+function tpConfirmForm(id){if(!operationalPermission('admin'))return;const r=tpEntries().find(x=>x.id===id);if(!r||r.state!=='Proyectado')return toast('El movimiento ya fue procesado');
+ modal(r.kind==='Ingreso'?'Confirmar cobro':'Confirmar pago',`<form onsubmit="confirmTreasuryEntry(event,'${id}')"><p>${esc(r.concept)} · proyectado ${money(r.projected)}</p><div class="form-grid">${field('Importe real',inp('real',r.projected,'number','min="0.01" step=".01" required'))}${field('Fecha real',inp('realDate',opToday(),'date','required'))}${field('Cuenta',`<select name="account">${TP_ACCOUNTS.map(a=>`<option value="${a.key}" ${tpKey(r)===a.key?'selected':''}>${esc(a.label)}</option>`).join('')}</select>`)}</div><p class="muted">Se confirma sobre el mismo renglón; no se crea otro movimiento.</p><button class="primary">Confirmar</button></form>`)}
+function confirmTreasuryEntry(e,id){const f=values(e);if(!operationalPermission('admin'))return;
+ const r=(db.treasuryEntries||[]).find(x=>x.id===id&&x.company===co());if(!r||r.state!=='Proyectado')return toast('El movimiento ya fue procesado');
+ const acc=TP_ACCOUNTS.find(a=>a.key===f.account),amount=tpAmount(f.real);
+ if(!acc||!Number.isFinite(amount)||amount<=0||amount>1e12||!tpValidDate(f.realDate)||f.realDate>opToday())return toast('Revisá importe, cuenta y fecha (no puede ser futura)');
+ Object.assign(r,{real:amount,realDate:f.realDate,unit:acc.unit,account:acc.account,state:'Realizado'});r.history.push({at:opNow(),by:user.name,event:r.kind==='Ingreso'?'Cobrado':'Pagado',amount});
+ log('Tesorería · '+(r.kind==='Ingreso'?'cobro':'pago')+' confirmado',r.id+' · '+money(amount));finish(r.kind==='Ingreso'?'Cobro confirmado':'Pago confirmado')}
+
+function tpChangeForm(id,action){if(!operationalPermission('admin'))return;const r=tpEntries().find(x=>x.id===id);if(!r)return;
+ modal(action==='annul'?'Anular movimiento':'Deshacer confirmación',`<form onsubmit="changeTreasuryEntry(event,'${id}','${action}')"><p>${esc(r.concept)} · ${money(r.real??r.projected)}</p>${field('Motivo',inp('reason','','text','required maxlength="160"'))}<p class="muted">${action==='annul'?'El movimiento deja de contar en el mes; queda en el historial.':'Vuelve a quedar pendiente con su importe proyectado.'}</p><button class="primary">Confirmar</button></form>`)}
+function changeTreasuryEntry(e,id,action){const f=values(e);if(!operationalPermission('admin'))return;
+ const r=(db.treasuryEntries||[]).find(x=>x.id===id&&x.company===co());if(!r||!f.reason?.trim()||f.reason.length>160)return toast('Indicá el motivo');
+ if(action==='annul'){if(r.state!=='Proyectado')return toast('Primero deshacé la confirmación');r.state='Anulado'}
+ else if(action==='reopen'){if(r.state!=='Realizado')return toast('El movimiento no está confirmado');Object.assign(r,{state:'Proyectado',real:null,realDate:null})}
+ else return;
+ r.history.push({at:opNow(),by:user.name,event:action==='annul'?'Anulado':'Confirmación deshecha',reason:f.reason.trim()});log('Tesorería · '+(action==='annul'?'anulado':'confirmación deshecha'),r.id+' · '+f.reason.trim());finish('Movimiento actualizado')}
+
+function tpOpeningForm(){if(!operationalPermission('admin'))return;const month=tpCurrentMonth(),o=tpOpeningBalances(month);
+ modal('Saldo inicial · '+esc(tpMonthLabel(month)),`<form onsubmit="saveTreasuryOpening(event)"><input type="hidden" name="month" value="${month}"><div class="form-grid">${TP_ACCOUNTS.map(a=>field(a.label,inp('b_'+a.key,o.balances[a.key]||0,'number','step=".01" required'))).join('')}</div><p class="muted">${o.source==='carried'?'Propuesto con el cierre real del mes anterior. ':''}Es el saldo con que arranca el mes en cada caja y banco.</p><button class="primary">Guardar saldo inicial</button></form>`)}
+function saveTreasuryOpening(e){const f=values(e);if(!operationalPermission('admin'))return;if(!tpValidMonth(f.month))return toast('Mes inválido');
+ const balances={};for(const a of TP_ACCOUNTS){const v=tpAmount(f['b_'+a.key]);if(!Number.isFinite(v)||Math.abs(v)>1e12)return toast('Revisá el saldo de '+a.label);balances[a.key]=v}
+ const list=db.treasuryOpenings||(db.treasuryOpenings=[]);const prev=list.find(x=>x.company===co()&&x.month===f.month);
+ if(prev){if(JSON.stringify(prev.balances)===JSON.stringify(balances))return toast('Sin cambios');prev.history.push({at:opNow(),by:user.name,event:'Corregido',before:prev.balances});prev.balances=balances}
+ else list.push({id:opId('SALDO'),company:co(),month:f.month,balances,by:user.name,at:opNow(),history:[{at:opNow(),by:user.name,event:'Cargado'}]});
+ log('Tesorería · saldo inicial',f.month);finish('Saldo inicial guardado')}
+
+function tpCopyForm(){if(!operationalPermission('admin'))return;const month=tpCurrentMonth(),from=tpShiftMonth(month,-1);
+ const n=tpEntries().filter(x=>x.month===from&&x.state!=='Anulado'&&x.category!=='Cheques').length;
+ if(!n)return toast('No hay movimientos en '+tpMonthLabel(from)+' para copiar');
+ modal('Copiar '+esc(tpMonthLabel(from))+' a '+esc(tpMonthLabel(month)),`<form onsubmit="copyTreasuryMonth(event)"><input type="hidden" name="month" value="${month}">${field('Ajuste por inflación (%)',inp('adjust',0,'number','min="-50" max="100" step=".1" required'))}<p class="muted">Se copian ${n} movimientos como proyectados, con el mismo día del mes y el importe real (o el proyectado si no se confirmó) más el ajuste. Los cheques no se copian: se cargan con su fecha. Después se ajusta cada renglón; extraordinarios como aguinaldo se cargan aparte.</p><button class="primary">Copiar</button></form>`)}
+function copyTreasuryMonth(e){const f=values(e);if(!operationalPermission('admin'))return;const adjust=Number(f.adjust);
+ if(!tpValidMonth(f.month)||!Number.isFinite(adjust)||adjust<-50||adjust>100)return toast('Revisá el ajuste');
+ const list=db.treasuryEntries||(db.treasuryEntries=[]),from=tpShiftMonth(f.month,-1);
+ if(list.some(x=>x.company===co()&&x.month===f.month&&x.origin==='copia'&&x.state!=='Anulado'))return toast('Este mes ya tiene una copia del anterior');
+ const [y,m]=f.month.split('-').map(Number),last=new Date(Date.UTC(y,m,0)).getUTCDate();
+ const source=list.filter(x=>x.company===co()&&x.month===from&&x.state!=='Anulado'&&x.category!=='Cheques');if(!source.length)return toast('No hay movimientos para copiar');
+ for(const x of source){const day=Math.min(Number(x.date.slice(8,10)),last),date=f.month+'-'+String(day).padStart(2,'0');
+  list.push({id:opId('TES'),requestId:null,company:co(),kind:x.kind,category:x.category,concept:x.concept,date,month:f.month,unit:x.unit,account:x.account,projected:tpAmount((x.real??x.projected)*(1+adjust/100)),real:null,realDate:null,state:'Proyectado',origin:'copia',copiedFrom:x.id,by:user.name,at:opNow(),history:[{at:opNow(),by:user.name,event:'Copiado de '+from+(adjust?' con ajuste '+adjust+'%':'')}]})}
+ log('Tesorería · mes copiado',from+' → '+f.month+' · '+source.length+' movimientos');finish(source.length+' movimientos copiados como proyectados')}
+
+// Vista: pestañas sobre la Tesorería existente (no se duplica la de proveedores y cheques).
+const tpTreasuryBase=views.treasury;
+views.treasury=function(){
+ if(!tpRole()){tpTab='proveedores'}
+ tpTreasuryBase();
+ if(!tpRole())return;
+ const content=document.querySelector('#content');if(!content)return;
+ const tabs=`<div class="actions tp-tabs" style="margin:0 0 14px;gap:8px"><button class="${tpTab==='panel'?'primary':''}" onclick="tpSetTab('panel')">Panel mensual</button><button class="${tpTab==='proveedores'?'primary':''}" onclick="tpSetTab('proveedores')">Proveedores y cheques</button></div>`;
+ const head=content.querySelector('.heading');
+ if(tpTab==='panel'){
+  const keep=head?head.outerHTML:'';
+  content.innerHTML=keep+tabs+tpPanel();
+  const h=content.querySelector('.heading');if(h){const t=h.querySelector('h1');if(t)t.textContent='Tesorería';const d=h.querySelector('.muted');if(d)d.textContent='Resumen mensual de caja y bancos, proyectado contra real.';const a=h.querySelector('.actions');if(a)a.innerHTML='<button class="primary" onclick="tpEntryForm()">Cargar movimiento</button>'}
+ }else if(head)head.insertAdjacentHTML('afterend',tabs);
+};
+function tpSetTab(t){tpTab=t==='panel'?'panel':'proveedores';try{sessionStorage.setItem('obal-treasury-tab',tpTab)}catch{}views.treasury()}
