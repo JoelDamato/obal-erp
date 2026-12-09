@@ -79,5 +79,65 @@ user={...user,role:'Caja'};const before=db.treasuryEntries.length;saveTreasuryEn
 user={...user,role:'Administración'};
 // La vista arma el panel sin errores.
 tpMonth=P;tpTab='panel';const html=tpPanel();assert.ok(html.includes('Cobros y acreditaciones'));assert.ok(html.includes('Disponibilidad estimada al cierre')&&html.includes('Caja DEMO')&&html.includes('Mercado Pago'));
+
+// ===== Revisión de Dylan (9/12), un caso por punto. Base limpia para cada uno. =====
+const fresh=()=>{db.treasuryEntries=[];db.treasuryOpenings=[];db.cheques=db.cheques.filter(c=>!String(c.id).startsWith('FIX-'));db.audit=[];tpUnit='Todas'};
+const ago=k=>tpShiftMonth(M,-k);
+// Punto 1: el registro de actividad de tesorería no lleva importes (y el servidor lo oculta a los otros roles: ver más abajo).
+fresh();saveTreasuryEntry(ev({requestId:req(),kind:'Egreso',category:'Servicios',concept:'Luz',date:day(P,3),projected:'98765.43',account:'OBAL|Bancor'}),'');
+const e1=db.treasuryEntries[0];confirmTreasuryEntry(ev({real:'98765.43',realDate:day(P,3),account:'OBAL|Bancor'}),e1.id);
+saveTreasuryEntry(ev({requestId:req(),kind:'Ingreso',category:'Ventas',concept:'Venta',date:day(P,4),projected:'55555',account:'OBAL|Santander'}),'');
+const i1=db.treasuryEntries[1];confirmTreasuryEntry(ev({real:'55555',realDate:day(P,4),account:'OBAL|Santander',method:'Transferencia',d_discounts:'0',d_commissions:'0',d_taxes:'0',d_vat:'0'}),i1.id);
+saveTreasuryAccreditation(ev({amount:'55000',date:day(P,5)}),i1.id);
+const tAudit=db.audit.filter(a=>/^Tesorería/.test(a.action));assert.ok(tAudit.length>=5);
+assert.ok(tAudit.every(a=>!/[$]|98[.]?765|55[.]?555|55[.]?000/.test(a.detail)),'punto 1: el registro de actividad no muestra importes');
+// Punto 2: un cheque de un banco no reconocido no desaparece del saldo al mes siguiente.
+fresh();saveTreasuryOpening(ev({month:ago(2),'b_OBAL|Efectivo':'0','b_DEMO|Efectivo':'0','b_OBAL|Bancor':'100000','b_OBAL|Santander':'0','b_OBAL|Mercado Pago':'0'}));
+db.cheques.push({id:'FIX-CH1',company:'Obal',supplier:'Prov',amount:30000,kind:'Cheque',bank:'banco-inexistente',reference:'9',due:day(ago(2),10),issued:day(ago(2),1),state:'Debitado',debitedAt:day(ago(2),10)+'T15:00:00.000Z',covered:true,history:[]});
+let s2=tpSummary(ago(2));assert.equal(s2.other.outReal,30000);assert.equal(s2.today,70000);
+s2=tpSummary(ago(1));assert.equal(s2.other.opening,-30000,'punto 2: el saldo sin cuenta se arrastra');assert.equal(s2.openingTotal,70000,'punto 2: el total arrastrado no pierde el cheque');
+assert.ok(tpPanel().length>0);tpMonth=ago(1);assert.ok(tpPanel().includes('Sin cuenta asignada'));
+tpUnit='DEMO';assert.equal(tpSummary(ago(1)).other.opening,0,'el saldo sin cuenta es de OBAL');tpUnit='Todas';
+// Punto 3: un mes sin movimientos no corta el arrastre.
+fresh();saveTreasuryOpening(ev({month:ago(3),'b_OBAL|Efectivo':'1000','b_DEMO|Efectivo':'0','b_OBAL|Bancor':'0','b_OBAL|Santander':'0','b_OBAL|Mercado Pago':'0'}));
+saveTreasuryEntry(ev({requestId:req(),kind:'Ingreso',category:'Ventas',concept:'Venta',date:day(ago(3),2),projected:'500',account:'OBAL|Efectivo'}),'');
+confirmTreasuryEntry(ev({real:'500',realDate:day(ago(3),2),account:'OBAL|Efectivo',method:'Efectivo',d_discounts:'0',d_commissions:'0',d_taxes:'0',d_vat:'0'}),db.treasuryEntries[0].id);
+// ago(2) sin datos; ago(1) y el mes actual tienen que arrastrar 1500.
+let o3=tpOpeningBalances(ago(1));assert.equal(o3.source,'carried');assert.equal(o3.balances['OBAL|Efectivo'],1500,'punto 3: el mes vacío no corta el arrastre');
+assert.equal(tpOpeningBalances(M).balances['OBAL|Efectivo'],1500);
+db.cheques.push({id:'FIX-CH2',company:'Obal',supplier:'Prov',amount:200,kind:'Cheque',bank:(db.bankAccounts||[]).find(b=>/bancor|córdoba|cordoba/i.test(b.name))?.id||'banco-inexistente',reference:'10',due:day(ago(2),15),issued:day(ago(2),1),state:'Debitado',debitedAt:day(ago(2),15)+'T15:00:00.000Z',covered:true,history:[]});
+const o3b=tpOpeningBalances(M);assert.equal(Object.values(o3b.balances).reduce((n,v)=>n+v,0),1300,'el cheque del mes vacío también se arrastra');
+// Punto 4: el movimiento cuenta en el mes de la fecha real; los débitos a la noche no saltan de día.
+fresh();saveTreasuryEntry(ev({requestId:req(),kind:'Egreso',category:'Servicios',concept:'Gas',date:day(ago(2),28),projected:'800',account:'OBAL|Bancor'}),'');
+const g=db.treasuryEntries[0];confirmTreasuryEntry(ev({real:'800',realDate:day(ago(1),2),account:'OBAL|Bancor'}),g.id);
+assert.equal(g.month,ago(1),'punto 4: confirmar lleva el renglón al mes del pago');assert.ok(tpRows(ago(1)).some(r=>r.id===g.id));assert.ok(!tpRows(ago(2)).some(r=>r.id===g.id));
+changeTreasuryEntry(ev({reason:'Prueba'}),g.id,'reopen');assert.equal(g.month,ago(2),'deshacer lo vuelve al mes previsto');
+const lastDay=(m)=>{const [y,mo]=m.split('-').map(Number);return new Date(Date.UTC(y,mo,0)).getUTCDate()};
+const eve=day(ago(2),lastDay(ago(2)));const next=day(ago(1),1);
+db.cheques.push({id:'FIX-CH3',company:'Obal',supplier:'Prov',amount:50,kind:'Cheque',bank:'banco-inexistente',reference:'11',due:eve,issued:eve,state:'Debitado',debitedAt:next+'T01:30:00.000Z',covered:true,history:[]});
+assert.equal(tpLocalDate(next+'T01:30:00.000Z'),eve);assert.ok(tpRows(ago(2)).some(r=>r.id==='FIX-CH3'&&r.realDate===eve),'punto 4: un débito a las 22:30 de Argentina queda en su día y su mes');
+// Punto 5: copiar el mes no arrastra aguinaldo ni pendientes (no duplica deuda).
+fresh();const pm=ago(1);
+saveTreasuryEntry(ev({requestId:req(),kind:'Egreso',category:'Sueldos y cargas sociales',concept:'Sueldos',date:day(pm,5),projected:'1000',account:'OBAL|Bancor'}),'');
+saveTreasuryEntry(ev({requestId:req(),kind:'Egreso',category:'Sueldos y cargas sociales',concept:'Aguinaldo 2° semestre',date:day(pm,18),projected:'500',account:'OBAL|Bancor'}),'');
+saveTreasuryEntry(ev({requestId:req(),kind:'Egreso',category:'Gastos varios',concept:'Bono fin de año',date:day(pm,19),projected:'300',account:'OBAL|Bancor',extraordinary:'Sí'}),'');
+saveTreasuryEntry(ev({requestId:req(),kind:'Egreso',category:'Proveedores',concept:'Proveedor sin pagar',date:day(pm,20),projected:'700',account:'OBAL|Bancor'}),'');
+for(const x of db.treasuryEntries.filter(x=>x.concept!=='Proveedor sin pagar'))confirmTreasuryEntry(ev({real:String(x.projected),realDate:x.date>T?T:x.date,account:'OBAL|Bancor'}),x.id);
+const pmRows=db.treasuryEntries.filter(x=>x.month===pm);tpMonth=M;copyTreasuryMonth(ev({month:M,adjust:'0'}));
+const cp=db.treasuryEntries.filter(x=>x.month===M&&x.origin==='copia');
+assert.deepEqual(cp.map(x=>x.concept),pmRows.filter(x=>x.concept==='Sueldos').length?['Sueldos']:[],'punto 5: sólo se copia lo pagado y no extraordinario');
+assert.ok(!cp.some(x=>/Aguinaldo|Bono|sin pagar/.test(x.concept)));
+// Menores: confirmar no cambia de unidad; deshacer deja la acreditación en el historial.
+fresh();saveTreasuryEntry(ev({requestId:req(),kind:'Egreso',category:'Servicios',concept:'Agua',date:day(P,3),projected:'100',account:'OBAL|Bancor'}),'');
+const w=db.treasuryEntries[0];confirmTreasuryEntry(ev({real:'100',realDate:day(P,3),account:'DEMO|Efectivo'}),w.id);assert.equal(w.state,'Proyectado','un egreso OBAL no se paga desde Caja DEMO');
+saveTreasuryEntry(ev({requestId:req(),kind:'Ingreso',category:'Ventas',concept:'Venta',date:day(P,4),projected:'1000',account:'OBAL|Santander'}),'');
+const v=db.treasuryEntries[1];confirmTreasuryEntry(ev({real:'1000',realDate:day(P,4),account:'OBAL|Santander',method:'QR',d_discounts:'0',d_commissions:'10',d_taxes:'0',d_vat:'0'}),v.id);saveTreasuryAccreditation(ev({amount:'990',date:day(P,5)}),v.id);
+changeTreasuryEntry(ev({reason:'Error'}),v.id,'reopen');assert.equal(v.accreditation,null);assert.equal(v.history.at(-1).undone.accreditation.amount,990,'la acreditación deshecha queda en el historial');
 `,ctx);
-console.log('Panel de tesorería: reglas OK');
+// Punto 1 (servidor): Coordinación y Compras no reciben líneas de tesorería del registro de actividad.
+import('./server/treasury-visibility.mjs').then(({hideTreasury})=>{
+ const payload=()=>({treasuryEntries:[{id:1}],treasuryOpenings:[{id:2}],audit:[{action:'Tesorería · pago confirmado',detail:'TES-1'},{action:'Venta',detail:'V-1'}]});
+ for(const role of ['Coordinación','Compras','Caja','Depósito']){const p=hideTreasury(payload(),role);assert.deepEqual(p.treasuryEntries,[]);assert.deepEqual(p.treasuryOpenings,[]);assert.deepEqual(p.audit.map(a=>a.action),['Venta'],'punto 1: '+role+' no ve tesorería en el registro')}
+ for(const role of ['Dirección','Administración']){const p=hideTreasury(payload(),role);assert.equal(p.audit.length,2);assert.equal(p.treasuryEntries.length,1)}
+ console.log('Panel de tesorería: reglas OK');
+}).catch(e=>{console.error(e);process.exit(1)});
