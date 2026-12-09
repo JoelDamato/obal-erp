@@ -31,15 +31,24 @@ assert.equal(db.treasuryEntries.length,n,'datos inválidos no se cargan');
 let s=tpSummary(P);assert.equal(s.inProjected,300000);assert.equal(s.outProjected,240000);assert.equal(s.netProjected,60000);assert.equal(s.close,560000);assert.equal(s.today,500000);
 // Confirmar con importe real distinto: se ajusta sobre el mismo renglón.
 const [venta,alquiler,impuesto,cheque]=db.treasuryEntries;
-confirmTreasuryEntry(ev({real:'320000',realDate:day(P,6),account:'OBAL|Mercado Pago'}),venta.id);
+confirmTreasuryEntry(ev({real:'320000',realDate:day(P,6),account:'OBAL|Mercado Pago',method:'Otro',d_discounts:'0',d_commissions:'0',d_taxes:'0',d_vat:'0'}),venta.id);assert.equal(venta.state,'Proyectado','medio inválido');
+confirmTreasuryEntry(ev({real:'320000',realDate:day(P,6),account:'OBAL|Mercado Pago',method:'QR',terminal:'QR caja 1',d_discounts:'300000',d_commissions:'30000',d_taxes:'0',d_vat:'0'}),venta.id);assert.equal(venta.state,'Proyectado','descuentos mayores al bruto');
+confirmTreasuryEntry(ev({real:'320000',realDate:day(P,6),account:'OBAL|Mercado Pago',method:'QR',terminal:'QR caja 1',d_discounts:'0',d_commissions:'12000',d_taxes:'3000',d_vat:'2520'}),venta.id);
 confirmTreasuryEntry(ev({real:'999',realDate:day(P,6),account:'OBAL|Mercado Pago'}),venta.id);
-assert.equal(venta.state,'Realizado');assert.equal(venta.real,320000);assert.equal(venta.account,'Mercado Pago');assert.equal(db.treasuryEntries.length,4);
+assert.equal(venta.state,'Realizado');assert.equal(venta.real,320000);assert.equal(venta.method,'QR');assert.equal(tpDeducted(venta),17520);assert.equal(tpExpectedNet(venta),302480);assert.equal(venta.account,'Mercado Pago');assert.equal(db.treasuryEntries.length,4);
 confirmTreasuryEntry(ev({real:'150000',realDate:day(N,1),account:'OBAL|Santander'}),alquiler.id);assert.equal(alquiler.state,'Proyectado','fecha real futura no se acepta');
 confirmTreasuryEntry(ev({real:'150000',realDate:day(P,10),account:'OBAL|Santander'}),alquiler.id);
 confirmTreasuryEntry(ev({real:'52000',realDate:day(P,15),account:'DEMO|Efectivo'}),impuesto.id);
 changeTreasuryEntry(ev({reason:'Se pagó con transferencia'}),cheque.id,'annul');assert.equal(cheque.state,'Anulado');
-s=tpSummary(P);assert.equal(s.outProjected,200000);assert.equal(s.today,500000+320000-150000-52000);assert.equal(s.close,s.today);
-assert.equal(s.per['OBAL|Mercado Pago'].inReal,320000);assert.equal(s.per['DEMO|Efectivo'].outReal,52000);
+s=tpSummary(P);assert.equal(s.outProjected,200000);assert.equal(s.today,500000+320000-17520-150000-52000);assert.equal(s.close,s.today);
+assert.equal(s.per['OBAL|Mercado Pago'].inReal,320000);assert.equal(s.per['OBAL|Mercado Pago'].outReal,17520);
+// Acreditación: al día siguiente, se compara con el neto esperado.
+saveTreasuryAccreditation(ev({amount:'302000',date:day(N,1)}),venta.id);assert.equal(venta.accreditation,undefined,'fecha futura');
+saveTreasuryAccreditation(ev({amount:'302000',date:day(P,5)}),venta.id);assert.equal(venta.accreditation,undefined,'antes del cobro');
+saveTreasuryAccreditation(ev({amount:'302000',date:day(P,7)}),venta.id);assert.equal(venta.accreditation.amount,302000);assert.equal(venta.accreditation.amount-tpExpectedNet(venta),-480);
+saveTreasuryAccreditation(ev({amount:'302480',date:day(P,7)}),venta.id);assert.equal(venta.accreditation.amount,302480);assert.equal(venta.history.filter(h=>/Acreditación/.test(h.event)).length,2);
+saveTreasuryAccreditation(ev({amount:'1',date:day(P,15)}),impuesto.id);assert.equal(impuesto.accreditation,undefined,'egreso no se acredita');
+assert.ok(tpCollections(tpSummary(P).rows,r=>r.account).includes('Sin diferencia'));assert.equal(s.per['DEMO|Efectivo'].outReal,52000);
 // Filtro OBAL / DEMO.
 tpUnit='DEMO';s=tpSummary(P);assert.equal(s.openingTotal,80000);assert.equal(s.outProjected,50000);assert.equal(s.today,28000);tpUnit='OBAL';s=tpSummary(P);assert.equal(s.openingTotal,420000);assert.equal(s.inProjected,300000);tpUnit='Todas';
 // Deshacer confirmación y volver a confirmar.
@@ -47,7 +56,7 @@ changeTreasuryEntry(ev({reason:'Error de cuenta'}),impuesto.id,'reopen');assert.
 confirmTreasuryEntry(ev({real:'52000',realDate:day(P,15),account:'DEMO|Efectivo'}),impuesto.id);
 // Arrastre: el saldo inicial del mes actual es el cierre real del anterior.
 const close=tpClose(P,tpOpeningBalances(P).balances);let o=tpOpeningBalances(M);assert.equal(o.source,'carried');assert.deepEqual(o.balances,close);
-assert.equal(o.balances['OBAL|Mercado Pago'],340000);assert.equal(o.balances['DEMO|Efectivo'],28000);
+assert.equal(o.balances['OBAL|Mercado Pago'],322480);assert.equal(o.balances['DEMO|Efectivo'],28000);
 // Copia del mes anterior con ajuste por inflación (los cheques no se copian; los anulados tampoco).
 tpMonth=M;copyTreasuryMonth(ev({month:M,adjust:'10'}));
 const copied=db.treasuryEntries.filter(x=>x.month===M);assert.equal(copied.length,3);assert.ok(copied.every(x=>x.state==='Proyectado'&&x.origin==='copia'));
@@ -69,6 +78,6 @@ db.company='Villa Allende';assert.equal(tpEntries().length,0);confirmTreasuryEnt
 user={...user,role:'Caja'};const before=db.treasuryEntries.length;saveTreasuryEntry(ev({requestId:req(),kind:'Egreso',category:'Servicios',concept:'Luz',date:T,projected:'10',account:'OBAL|Bancor'}),'');assert.equal(db.treasuryEntries.length,before);
 user={...user,role:'Administración'};
 // La vista arma el panel sin errores.
-tpTab='panel';const html=tpPanel();assert.ok(html.includes('Disponibilidad estimada al cierre')&&html.includes('Caja DEMO')&&html.includes('Mercado Pago'));
+tpMonth=P;tpTab='panel';const html=tpPanel();assert.ok(html.includes('Cobros y acreditaciones'));assert.ok(html.includes('Disponibilidad estimada al cierre')&&html.includes('Caja DEMO')&&html.includes('Mercado Pago'));
 `,ctx);
 console.log('Panel de tesorería: reglas OK');

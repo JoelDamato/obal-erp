@@ -16,6 +16,12 @@ test('Tesorería: carga, confirmación sin duplicar, permisos y datos ocultos a 
  await run(admin,'confirmTreasuryEntry',[form({real:'13000',realDate:today,account:'OBAL|Santander'}),row[0].id]);
  await assert.rejects(run(admin,'confirmTreasuryEntry',[form({real:'13000',realDate:today,account:'OBAL|Santander'}),row[0].id]),e=>e.status===409,'no se confirma dos veces');
  state=await readState();const done=state.payload.treasuryEntries.find(r=>r.id===row[0].id);assert.equal(done.state,'Realizado');assert.equal(done.real,13000);assert.equal(done.account,'Santander');assert.equal(state.payload.treasuryEntries.filter(r=>r.concept===concept).length,1);
+ const income={requestId:randomUUID(),revision:(await readState()).revision,company:'Obal',action:'saveTreasuryEntry',args:[form({requestId:randomUUID(),kind:'Ingreso',category:'Ventas',concept:concept+' cobro',date:today,projected:'100000',account:'OBAL|Mercado Pago'}),'']};await command(admin,income);
+ let inc=(await readState()).payload.treasuryEntries.find(r=>r.concept===concept+' cobro');
+ await run(admin,'confirmTreasuryEntry',[form({real:'100000',realDate:today,account:'OBAL|Mercado Pago',method:'QR',terminal:'QR caja 1',d_discounts:'0',d_commissions:'4000',d_taxes:'1000',d_vat:'840'}),inc.id]);
+ await run(admin,'saveTreasuryAccreditation',[form({amount:'94160',date:today}),inc.id]);
+ await assert.rejects(run(caja,'saveTreasuryAccreditation',[form({amount:'1',date:today}),inc.id]),e=>e.status===403);
+ inc=(await readState()).payload.treasuryEntries.find(r=>r.id===inc.id);assert.equal(inc.method,'QR');assert.equal(inc.deductions.commissions,4000);assert.equal(inc.accreditation.amount,94160);
  await run(admin,'saveTreasuryOpening',[form({month,'b_OBAL|Efectivo':'100','b_DEMO|Efectivo':'50','b_OBAL|Bancor':'0','b_OBAL|Santander':'0','b_OBAL|Mercado Pago':'0'})]);
  state=await readState();assert.ok(state.payload.treasuryOpenings.some(o=>o.company==='Obal'&&o.month===month));
  for(const actor of [caja,coord]){const p=projectState(state,actor).payload;assert.deepEqual(p.treasuryEntries,[]);assert.deepEqual(p.treasuryOpenings,[])}
