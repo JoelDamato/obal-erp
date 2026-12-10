@@ -9,9 +9,10 @@ export function validateState(s){
 }
 export async function readState(actor){
  if(actor?.role==='Caja'){
-  const hidden=['expenses','generalExpenses','cheques','bankAccounts','audit','supplierQuotes','orders','receipts','costReviews','staff','staffPayments','priceHistory','supplierPayments','treasuryEntries','treasuryOpenings'];
+  const hidden=['expenses','generalExpenses','cheques','audit','supplierQuotes','orders','receipts','costReviews','staff','staffPayments','priceHistory','supplierPayments','treasuryEntries','treasuryOpenings'];
   const empty=JSON.stringify(Object.fromEntries(hidden.map(k=>[k,[]])));
   const r=await pool.query(`SELECT revision,(payload-$2::text[])||$3::jsonb||jsonb_build_object(
+   'bankAccounts',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',v->'id','company',v->'company','name',v->'name')) FROM jsonb_array_elements(payload->'bankAccounts') v),'[]'::jsonb),
    'sales',COALESCE((SELECT jsonb_agg(v) FROM jsonb_array_elements(payload->'sales') v WHERE v->>'userId'=$1),'[]'::jsonb),
    'cashSessions',COALESCE((SELECT jsonb_agg(v) FROM jsonb_array_elements(payload->'cashSessions') v WHERE v->>'userId'=$1),'[]'::jsonb),
    'cashApprovals',COALESCE((SELECT jsonb_agg(v) FROM jsonb_array_elements(payload->'cashApprovals') v WHERE v->>'byId'=$1),'[]'::jsonb)) AS payload FROM obal_state WHERE id='main'`,[actor.id,[...hidden,'sales','cashSessions','cashApprovals'],empty]);return (await hydrateHistory(pool,r.rows[0],actor))||{revision:0,payload:null};
