@@ -10,7 +10,7 @@ try {
   await writeFile(root+'/'+file,`# OBAL exclusivamente: ${name}. Mismo proyecto Neon, base separada de neondb publicada.\n# Nunca apuntar pruebas a neondb. No compartir este archivo.\nDATABASE_URL=${url}\nOBAL_PROJECT=obal-${name}\nOBAL_ENVIRONMENT=${name==='obal_dev'?'development':'test'}\nOBAL_APP_URL=http://localhost:${port}\nPORT=${port}\nBETTER_AUTH_SECRET=${randomBytes(48).toString('base64url')}\nOBAL_IA_TOKEN=${randomBytes(32).toString('hex')}\nCRON_SECRET=${randomBytes(32).toString('hex')}\nFISCAL_MODE=simulation\nFISCAL_LIVE_ENABLED=false\n`,{mode:0o600,flag:'wx'}).catch(e=>{if(e.code!=='EEXIST')throw e});
   for(const k of ['sslmode','sslcert','sslkey','sslrootcert','channel_binding'])url.searchParams.delete(k);
   const target=new pg.Pool({connectionString:url.toString(),ssl:{rejectUnauthorized:true}});
-  try {for(const f of ['001-core.sql','002-access.sql','003-hardening.sql','004-stations.sql','005-operations.sql','006-deposit-role.sql'])await target.query(await readFile(root+'/db/'+f,'utf8'));if(source)await target.query("INSERT INTO obal_state(id,payload) VALUES('main',$1) ON CONFLICT DO NOTHING",[source]);}finally{await target.end()}
+  try {for(const f of ['001-core.sql','002-access.sql','003-hardening.sql','004-stations.sql','005-operations.sql','006-deposit-role.sql','007-invite-expiry.sql'])await target.query(await readFile(root+'/db/'+f,'utf8'));if(source)await target.query("INSERT INTO obal_state(id,payload) VALUES('main',$1) ON CONFLICT DO NOTHING",[source]);}finally{await target.end()}
   console.log('Base aislada preparada:',name,'· configuración:',file);
  }
 }finally{await pool.end()}

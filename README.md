@@ -42,7 +42,9 @@ seis cajas concurrentes y catálogo de 5.000 productos. Facturación real pendie
 Detalle actual: `docs/ACCESO-Y-CAJAS-2026-11-18.txt`.
 Pruebas: `npm test`; acceso HTTP con servidor iniciado: `node scripts/verify-access.mjs`.
 Prueba ampliada: `OBAL_QA_5000=1 node --test server/multiuser.test.mjs`.
-Migraciones de acceso: `npm run db:migrate:auth`. Alta inicial idempotente: `npm run access:scalo`.
+Migraciones de acceso: `npm run db:migrate:auth` (incluye `007-invite-expiry.sql`). Para una instalación existente: `npm run db:migrate:invite-expiry`. Alta inicial idempotente: `npm run access:scalo`.
+
+Las invitaciones nuevas vencen a las 72 horas por defecto. Dirección puede crear una activación de uso único sin fecha límite mediante `createInvite(actor, { …, expiresNever: true })`; se registra esa decisión en la auditoría. La recuperación de contraseña conserva su plazo de una hora. Los enlaces personales se comparten por privado; el grupo utiliza la dirección de ingreso habitual.
 Solo localhost por ahora; equipos del local requieren configurar acceso común seguro.
 
 ---
