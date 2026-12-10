@@ -19,6 +19,7 @@ test('Cobros: destino, importación sin duplicar, permisos y datos ocultos a Caj
  const state=await readState();sale=state.payload.sales.find(s=>s.id===saleId);assert.equal(sale.bankMovements.length,2);
  assert.equal(sale.bankMovements.filter(m=>m.type==='credito').reduce((n,m)=>n+m.amount,0)-sale.bankMovements.filter(m=>m.type==='debito').reduce((n,m)=>n+m.amount,0),9819);
  await assert.rejects(run(admin,'saveCollectionDestination',[form({bankId:'QA-BANCOR',reason:'otro'}),saleId]),e=>e.status===409,'con movimientos no cambia la cuenta');
+ const directory=projectState(await readState(caja),caja).payload.bankAccounts;assert.ok(directory.some(b=>b.id==='QA-BANCOR'));assert.ok(directory.every(b=>Object.keys(b).every(k=>['id','company','name'].includes(k))));
  const cajaSale=projectState(state,caja).payload.sales.find(s=>s.id===saleId);assert.ok(cajaSale,'Caja ve su venta');assert.equal(cajaSale.bankMovements,undefined);assert.equal(cajaSale.destinationHistory,undefined);
  assert.equal(projectState(await readState(caja),caja).payload.sales.find(s=>s.id===saleId)?.bankMovements,undefined,"lo que sirve /api/state a Caja");
  assert.equal(projectState(state,admin).payload.sales.find(s=>s.id===saleId).bankMovements.length,2);
