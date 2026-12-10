@@ -24,7 +24,8 @@ test('Tesorería: carga, confirmación sin duplicar, permisos y datos ocultos a 
  inc=(await readState()).payload.treasuryEntries.find(r=>r.id===inc.id);assert.equal(inc.method,'QR');assert.equal(inc.deductions.commissions,4000);assert.equal(inc.accreditation.amount,94160);
  await run(admin,'saveTreasuryOpening',[form({month,'b_OBAL|Efectivo':'100','b_DEMO|Efectivo':'50','b_OBAL|Bancor':'0','b_OBAL|Santander':'0','b_OBAL|Mercado Pago':'0'})]);
  state=await readState();assert.ok(state.payload.treasuryOpenings.some(o=>o.company==='Obal'&&o.month===month));
- for(const actor of [caja,coord]){const p=projectState(state,actor).payload;assert.deepEqual(p.treasuryEntries,[]);assert.deepEqual(p.treasuryOpenings,[])}
+ for(const actor of [caja,coord]){const p=projectState(state,actor).payload;assert.deepEqual(p.treasuryEntries,[]);assert.deepEqual(p.treasuryOpenings,[]);assert.ok(!(p.audit||[]).some(a=>/^Tesorería/.test(a.action)),'el registro no muestra tesorería a '+actor.role)}
+ assert.ok(projectState(state,admin).payload.audit.some(a=>/^Tesorería/.test(a.action)));
  assert.ok(projectState(state,admin).payload.treasuryEntries.some(r=>r.id===row[0].id));
  const cajaView=await readState(caja);assert.deepEqual(cajaView.payload.treasuryEntries,[]);assert.deepEqual(cajaView.payload.treasuryOpenings,[]);
 });
