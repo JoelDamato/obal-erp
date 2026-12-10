@@ -133,6 +133,21 @@ const w=db.treasuryEntries[0];confirmTreasuryEntry(ev({real:'100',realDate:day(P
 saveTreasuryEntry(ev({requestId:req(),kind:'Ingreso',category:'Ventas',concept:'Venta',date:day(P,4),projected:'1000',account:'OBAL|Santander'}),'');
 const v=db.treasuryEntries[1];confirmTreasuryEntry(ev({real:'1000',realDate:day(P,4),account:'OBAL|Santander',method:'QR',d_discounts:'0',d_commissions:'10',d_taxes:'0',d_vat:'0'}),v.id);saveTreasuryAccreditation(ev({amount:'990',date:day(P,5)}),v.id);
 changeTreasuryEntry(ev({reason:'Error'}),v.id,'reopen');assert.equal(v.accreditation,null);assert.equal(v.history.at(-1).undone.accreditation.amount,990,'la acreditación deshecha queda en el historial');
+// Mes de operación (pedido de Javier 10/12): el sueldo de noviembre pagado en diciembre se lista en noviembre por operación y en diciembre por caja; los saldos no cambian.
+fresh();const opPrev=ago(1);
+saveTreasuryEntry(ev({requestId:req(),kind:'Egreso',category:'Sueldos y cargas sociales',concept:'Sueldo nov',date:day(M,2),opMonth:opPrev,projected:'800',account:'OBAL|Bancor'}),'');
+saveTreasuryEntry(ev({requestId:req(),kind:'Egreso',category:'Servicios',concept:'Luz',date:day(M,3),projected:'100',account:'OBAL|Bancor'}),'');
+const sn=db.treasuryEntries.find(x=>x.concept==='Sueldo nov'),luz=db.treasuryEntries.find(x=>x.concept==='Luz');
+assert.equal(sn.opMonth,opPrev);assert.equal(sn.month,M);assert.equal(luz.opMonth,M,'por defecto, el mes de la fecha');
+assert.deepEqual(tpOpRows(opPrev).map(r=>r.concept),['Sueldo nov']);assert.ok(!tpOpRows(M).some(r=>r.concept==='Sueldo nov'));
+assert.ok(tpRows(M).some(r=>r.concept==='Sueldo nov'),'por caja sigue en el mes del pago');
+confirmTreasuryEntry(ev({real:'800',realDate:day(M,2)>T?T:day(M,2),account:'OBAL|Bancor'}),sn.id);assert.equal(sn.opMonth,opPrev,'confirmar no cambia el mes de operación');
+assert.equal(tpClose(opPrev,{})['OBAL|Bancor']||0,0,'el saldo de noviembre no se toca');
+const nBad=db.treasuryEntries.length;saveTreasuryEntry(ev({requestId:req(),kind:'Egreso',category:'Servicios',concept:'x',date:day(M,1),opMonth:'2026-13',projected:'5',account:'OBAL|Bancor'}),'');assert.equal(db.treasuryEntries.length,nBad,'mes de operación inválido no se carga');
+saveTreasuryEntry(ev({requestId:req(),kind:'Egreso',category:'Servicios',concept:'DEMO_ONLY',date:day(M,2),opMonth:opPrev,projected:'50',account:'DEMO|Efectivo'}),'');
+tpMonth=opPrev;tpViewBy='operacion';tpUnit='OBAL';assert.ok(!tpPanel().includes('DEMO_ONLY'),'operación respeta filtro OBAL');tpUnit='DEMO';assert.ok(!tpPanel().includes('Sueldo nov'),'operación respeta filtro DEMO');tpUnit='Todas';
+tpMonth=N;copyTreasuryMonth(ev({month:N,adjust:'0'}));const salaryCopy=db.treasuryEntries.find(x=>x.copiedFrom===sn.id);assert.equal(salaryCopy.opMonth,M,'copiar sueldo preserva desfase operación/caja');assert.equal(salaryCopy.month,N);
+tpMonth=opPrev;tpViewBy='operacion';assert.doesNotThrow(()=>tpPanel());assert.match(tpPanel(),/Movimientos que corresponden a/);tpViewBy='caja';assert.match(tpPanel(),/Movimientos del mes/);
 `,ctx);
 // Punto 1 (servidor): Coordinación y Compras no reciben líneas de tesorería del registro de actividad.
 import('./server/treasury-visibility.mjs').then(({hideTreasury})=>{
