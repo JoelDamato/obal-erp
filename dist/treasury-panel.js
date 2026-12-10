@@ -93,7 +93,7 @@ function tpPanel(){
  const accountName=r=>tpAccount(r.unit,r.account)?.label||r.account;
  const pending=s.rows.filter(r=>r.state==='Proyectado'&&r.kind==='Egreso').sort((a,b)=>a.date.localeCompare(b.date));
  const pendingIn=s.rows.filter(r=>r.state==='Proyectado'&&r.kind==='Ingreso').sort((a,b)=>a.date.localeCompare(b.date));
- const byOp=tpViewBy==='operacion',listed=(byOp?tpOpRows(month):s.rows).filter(r=>tpCategory==='Todas'||r.category===tpCategory).sort((a,b)=>a.date.localeCompare(b.date)||a.kind.localeCompare(b.kind));
+ const byOp=tpViewBy==='operacion',listed=(byOp?tpOpRows(month):s.rows).filter(r=>(tpUnit==='Todas'||r.unit===tpUnit)&&(tpCategory==='Todas'||r.category===tpCategory)).sort((a,b)=>a.date.localeCompare(b.date)||a.kind.localeCompare(b.kind));
  const actions=r=>r.fromCheque?'<small>Desde cheques de proveedores</small>':r.state==='Proyectado'?`<button onclick="tpConfirmForm('${r.id}')">${r.kind==='Ingreso'?'Marcar cobrado':'Marcar pagado'}</button><button onclick="tpEntryForm('${r.id}')">Editar</button><button onclick="tpChangeForm('${r.id}','annul')">Anular</button>`:`<button onclick="tpChangeForm('${r.id}','reopen')">Deshacer</button>`;
  const sourceNote={saved:'Saldo inicial cargado para este mes.',carried:'Arrastre automático: cierre real del mes anterior. Confirmalo o corregilo con «Saldo inicial».',empty:'Falta cargar el saldo inicial de este mes.'}[s.opening.source];
  return `<section class="card"><div class="actions" style="flex-wrap:wrap;gap:8px;align-items:end">
@@ -191,7 +191,7 @@ function copyTreasuryMonth(e){const f=values(e);if(!operationalPermission('admin
  const [y,m]=f.month.split('-').map(Number),last=new Date(Date.UTC(y,m,0)).getUTCDate();
  const source=list.filter(x=>x.company===co()&&x.month===from&&tpCopyable(x));if(!source.length)return toast('No hay movimientos para copiar');
  for(const x of source){const day=Math.min(Number(x.date.slice(8,10)),last),date=f.month+'-'+String(day).padStart(2,'0');
-  list.push({id:opId('TES'),requestId:null,company:co(),kind:x.kind,category:x.category,concept:x.concept,date,month:f.month,unit:x.unit,account:x.account,projected:tpAmount(x.real*(1+adjust/100)),opMonth:f.month,real:null,realDate:null,state:'Proyectado',origin:'copia',copiedFrom:x.id,by:user.name,at:opNow(),history:[{at:opNow(),by:user.name,event:'Copiado de '+from+(adjust?' con ajuste '+adjust+'%':'')}]})}
+  list.push({id:opId('TES'),requestId:null,company:co(),kind:x.kind,category:x.category,concept:x.concept,date,month:f.month,unit:x.unit,account:x.account,projected:tpAmount(x.real*(1+adjust/100)),opMonth:tpShiftMonth(tpOpMonth(x),1),real:null,realDate:null,state:'Proyectado',origin:'copia',copiedFrom:x.id,by:user.name,at:opNow(),history:[{at:opNow(),by:user.name,event:'Copiado de '+from+(adjust?' con ajuste '+adjust+'%':'')}]})}
  log('Tesorería · mes copiado',from+' → '+f.month+' · '+source.length+' movimientos');finish(source.length+' movimientos copiados como proyectados')}
 
 // Vista: pestañas sobre la Tesorería existente (no se duplica la de proveedores y cheques).
