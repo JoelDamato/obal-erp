@@ -9,7 +9,7 @@ export function validateState(s){
 }
 export async function readState(actor){
  if(actor?.role==='Caja'){
-  const hidden=['expenses','generalExpenses','cheques','bankAccounts','audit','supplierQuotes','orders','receipts','costReviews','staff','staffPayments','priceHistory','supplierPayments'];
+  const hidden=['expenses','generalExpenses','cheques','bankAccounts','audit','supplierQuotes','orders','receipts','costReviews','staff','staffPayments','priceHistory','supplierPayments','treasuryEntries','treasuryOpenings'];
   const empty=JSON.stringify(Object.fromEntries(hidden.map(k=>[k,[]])));
   const r=await pool.query(`SELECT revision,(payload-$2::text[])||$3::jsonb||jsonb_build_object(
    'sales',COALESCE((SELECT jsonb_agg(v) FROM jsonb_array_elements(payload->'sales') v WHERE v->>'userId'=$1),'[]'::jsonb),

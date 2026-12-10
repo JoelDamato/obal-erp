@@ -1,0 +1,31 @@
+OBAL · Panel mensual de tesorería (09/12/2026) — en prueba, sin publicar
+
+Pedido: Javier (captura y audio del 09/12). Tesorería > pestaña «Panel mensual».
+La pestaña «Proveedores y cheques» es la vista anterior, sin cambios.
+
+Qué hace
+- Saldo inicial por mes y cuenta: Caja OBAL, Caja DEMO, Bancor, Santander, Mercado Pago.
+  Si no se carga, se arrastra el cierre real del mes anterior.
+- Movimientos proyectados (ingresos y egresos) con rubro, unidad OBAL/DEMO y cuenta.
+  «Marcar pagado/cobrado» confirma el importe real sobre el mismo renglón (no duplica).
+  Anular y deshacer piden motivo y quedan en el historial.
+- «Copiar mes anterior»: replica el mes pasado como proyectado con % de ajuste
+  (usa el real si se confirmó). No copia cheques ni anulados, y no copia dos veces.
+- Cobros (pedido de Andre y Javier, 09/12): al confirmar un ingreso se guarda el bruto,
+  el medio de pago, la terminal y aparte descuentos, comisiones, impuestos e IVA.
+  El bruto cuenta como ingreso y lo descontado como egreso de la misma cuenta.
+  Administración/gerencia registra la acreditación al día siguiente; el panel muestra
+  la diferencia contra el neto esperado.
+- Cheques reales emitidos desde «Pagar proveedor» aparecen solos (no se cargan de nuevo).
+- DEMO opera sólo en efectivo (Caja DEMO).
+- Ven y cargan: Dirección y Administración. Caja, Coordinación, Compras y Depósito no
+  reciben estos datos (commands.mjs projectState, store.mjs readState).
+
+Datos: db.treasuryEntries y db.treasuryOpenings en el estado (por empresa).
+Acciones: saveTreasuryEntry, confirmTreasuryEntry, changeTreasuryEntry,
+saveTreasuryOpening, copyTreasuryMonth, saveTreasuryAccreditation (command-engine
+commandRoles + concurrent: se validan contra el estado más reciente, por renglón).
+
+Pruebas: node verify-treasury.cjs (sin base) y server/treasury.test.mjs (con .env.qa).
+Pendiente después de la prueba del cliente: que quien cobra en el punto de venta cargue
+medio, terminal y cuenta, y eso alimente los cobros del panel (hoy se cargan acá); caja chica administrativa y operativa.
