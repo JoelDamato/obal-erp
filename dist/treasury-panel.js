@@ -1,5 +1,5 @@
 // Panel mensual de tesorería (pedido de Javier, 09/12/2026).
-// Proyectado vs real por cuenta (caja OBAL, caja DEMO, Bancor, Santander, Mercado Pago),
+// Proyectado vs real por cuenta (caja OBAL, caja DEMO, Bancor, Santander, Supervielle, Mercado Pago),
 // saldo inicial arrastrado del mes anterior y vencimientos. Sólo Dirección y Administración.
 // Las acciones se ejecutan también en el servidor (command-engine): sin DOM obligatorio.
 const TP_ACCOUNTS=[
@@ -7,6 +7,7 @@ const TP_ACCOUNTS=[
  {key:'DEMO|Efectivo',unit:'DEMO',account:'Efectivo',label:'Caja DEMO'},
  {key:'OBAL|Bancor',unit:'OBAL',account:'Bancor',label:'Bancor'},
  {key:'OBAL|Santander',unit:'OBAL',account:'Santander',label:'Santander'},
+ {key:'OBAL|Supervielle',unit:'OBAL',account:'Supervielle',label:'Supervielle'},
  {key:'OBAL|Mercado Pago',unit:'OBAL',account:'Mercado Pago',label:'Mercado Pago'}
 ];
 const TP_METHODS=['Transferencia','QR','Tarjeta de débito','Tarjeta de crédito','Efectivo'];
@@ -36,7 +37,7 @@ function tpChequeRows(month){return tpAllChequeRows().filter(r=>r.month===month)
 function tpAllChequeRows(){
  return (db.cheques||[]).filter(c=>c.company===co()&&!c.exampleBatch&&!String(c.id).startsWith('CH-EJ-')&&['Pendiente','Debitado'].includes(c.state)).map(c=>{
   const bankName=(db.bankAccounts||[]).find(b=>b.id===c.bank)?.name||'';
-  const account=/santander/i.test(bankName)?'Santander':/mercado/i.test(bankName)?'Mercado Pago':/bancor|córdoba|cordoba/i.test(bankName)?'Bancor':null;
+  const account=/santander/i.test(bankName)?'Santander':/supervielle/i.test(bankName)?'Supervielle':/mercado/i.test(bankName)?'Mercado Pago':/bancor|córdoba|cordoba/i.test(bankName)?'Bancor':null;
   const realDate=c.state==='Debitado'?(tpLocalDate(c.debitedAt)||c.due):null;
   return {id:c.id,fromCheque:true,company:c.company,month:(realDate||c.due).slice(0,7),date:c.due,kind:'Egreso',unit:'OBAL',account:account||'Sin cuenta',category:'Cheques',concept:'Cheque '+(c.reference||'')+' · '+(c.supplier||''),projected:c.amount,real:c.state==='Debitado'?c.amount:null,realDate,state:c.state==='Debitado'?'Realizado':'Proyectado',opMonth:c.due.slice(0,7)};
  });
@@ -172,7 +173,7 @@ function tpOpeningForm(){if(!operationalPermission('admin'))return;const month=t
  const other=o.balances[TP_OTHER_KEY]||0;
  modal('Saldo inicial · '+esc(tpMonthLabel(month)),`<form onsubmit="saveTreasuryOpening(event)"><input type="hidden" name="month" value="${month}"><div class="form-grid">${TP_ACCOUNTS.map(a=>field(a.label,inp('b_'+a.key,o.balances[a.key]||0,'number','step=".01" required'))).join('')}${other?field('Sin cuenta asignada (cheques de un banco no reconocido)',inp('b_'+TP_OTHER_KEY,other,'number','step=".01" required')):''}</div><p class="muted">${o.source==='carried'?'Propuesto con el cierre real del mes anterior. ':''}Es el saldo con que arranca el mes en cada caja y banco.</p><button class="primary">Guardar saldo inicial</button></form>`)}
 function saveTreasuryOpening(e){const f=values(e);if(!operationalPermission('admin'))return;if(!tpValidMonth(f.month))return toast('Mes inválido');
- const balances={};for(const a of TP_ACCOUNTS){const v=tpAmount(f['b_'+a.key]);if(!Number.isFinite(v)||Math.abs(v)>1e12)return toast('Revisá el saldo de '+a.label);balances[a.key]=v}
+ const balances={};for(const a of TP_ACCOUNTS){const v=tpAmount(f['b_'+a.key]??0);if(!Number.isFinite(v)||Math.abs(v)>1e12)return toast('Revisá el saldo de '+a.label);balances[a.key]=v}
  if(f['b_'+TP_OTHER_KEY]!=null&&f['b_'+TP_OTHER_KEY]!==''){const v=tpAmount(f['b_'+TP_OTHER_KEY]);if(!Number.isFinite(v)||Math.abs(v)>1e12)return toast('Revisá el saldo sin cuenta');if(v)balances[TP_OTHER_KEY]=v}
  const list=db.treasuryOpenings||(db.treasuryOpenings=[]);const prev=list.find(x=>x.company===co()&&x.month===f.month);
  if(prev){if(JSON.stringify(prev.balances)===JSON.stringify(balances))return toast('Sin cambios');prev.history.push({at:opNow(),by:user.name,event:'Corregido',before:prev.balances});prev.balances=balances}
