@@ -1,0 +1,25 @@
+import {chromium} from '@playwright/test';import assert from 'node:assert/strict';import {randomUUID} from 'node:crypto';import {auth} from '../server/auth.mjs';import {pool} from '../server/db.mjs';
+if(new URL(process.env.DATABASE_URL).pathname!=='/obal_qa')throw Error('Solo QA');const password='QA-'+randomUUID(),email='pos-'+randomUUID()+'@example.test';let browser,id;
+try{const u=await auth.api.signUpEmail({body:{email,password,name:'QA POS'}});id=u.user.id;await pool.query("INSERT INTO obal_members(user_id,role,companies) VALUES($1,'Dirección',$2)",[id,JSON.stringify(['Obal','Villa Allende'])]);browser=await chromium.launch();const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://localhost:8787/login.html');await page.locator('#email').fill(email);await page.locator('#password').fill(password);await page.locator('#submit').click();await page.waitForFunction(()=>window.databaseReady?.());await page.evaluate(()=>{changeDocumentView('pending');go('sales')});await page.locator('input[name=barcode]').fill('0000000012345');await page.locator('input[name=barcode]').press('Enter');await page.locator('input[name=barcode]').fill('0000000012345');await page.locator('input[name=barcode]').press('Enter');assert.deepEqual(await page.evaluate(()=>cart.map(l=>({id:l.id,units:l.units}))),[{id:2,units:2}]);assert.equal(await page.evaluate(()=>document.activeElement.name),'barcode');await page.locator('input[name=barcode]').fill('UNKNOWN-CODE');await page.locator('input[name=barcode]').press('Enter');assert.equal(await page.evaluate(()=>cart[0].units),2);
+ await page.evaluate(()=>cashForm());await page.locator('#modal select[name=terminal]').selectOption('__personal__');await page.getByRole('button',{name:'Abrir mi sesión',exact:true}).click();await page.waitForFunction(()=>databaseReady()&&myCashSession()?.state==='open');assert.equal(await page.locator('form[onsubmit="checkout(event)"] [name=terminal] option').count(),1);
+page.setDefaultTimeout(15000);
+page.on('pageerror',e=>console.log(e.message));
+page.on('response',async r=>{if(r.url().includes('/api/fiscal/')||r.status()>=400)console.log(r.url(),r.status(),r.status()>=400?(await r.json()).message:'')});
+await page.route('**/api/fiscal/taxpayer',r=>r.fulfill({json:{cuit:'30715204173',condition:'Responsable inscripto',name:'Prueba SA',address:'Domicilio QA'}}));
+await page.locator('[name=cuit]').fill('30715204173');
+await page.getByText('Consultar CUIT en ARCA',{exact:true}).click();
+await page.getByText(/Prueba SA/).first().waitFor();
+assert.equal(await page.locator('[name=voucher]').inputValue(),'Factura A demo');
+console.log('autocompletado OK');
+await page.getByRole('button',{name:'Confirmar venta simulada',exact:true}).click();
+await page.locator('#modal').getByText('Comprobante',{exact:true}).click();
+await page.getByText('Emitir / reintentar simulación',{exact:true}).click();
+await page.getByText('Nota de crédito total o parcial',{exact:true}).click();
+await page.locator('#simulation-detail [name=reason]').fill('Reintegro de prueba');
+await page.getByText('Simular nota de crédito',{exact:true}).click();
+await page.getByText(/Imprimir NC-SIM/).waitFor();
+assert.match(await page.locator('#simulation-detail').innerText(),/Nota de crédito A/);
+const popup=page.waitForEvent('popup');await page.getByText(/Imprimir NC-SIM/).click();
+assert.match(await (await popup).locator('body').innerText(),/SIN VALIDEZ FISCAL/);
+assert.deepEqual(errors,[]);console.log('OK venta, factura A, crédito total e impresión');
+}finally{await browser?.close();if(id)await pool.query('UPDATE obal_members SET active=false WHERE user_id=$1',[id]);await pool.end()}

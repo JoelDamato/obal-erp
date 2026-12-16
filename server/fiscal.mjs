@@ -20,7 +20,7 @@ export async function issue({company,saleId,scenario='ok'}){
   if(job?.status==='authorized')return job;
   if(job?.status==='unknown'||job?.status==='processing')throw new AppError(409,'MUST_RECONCILE','Respuesta incierta: consultá el resultado antes de reintentar.');
   if(!job){job={id:randomUUID(),attempts:[]};await c.query("INSERT INTO obal_fiscal_jobs(id,sale_id,company,environment,status,request) VALUES($1,$2,$3,'simulation','queued',$4)",[job.id,saleId,company,{saleId,total:sale.total,fiscal:sale.fiscal,lines:sale.lines}]);}
-  let status='authorized',response={reference:'SIM-'+job.id.slice(0,8).toUpperCase(),authorizedAt:at(),validFiscal:false,amount:sale.total};
+  let status='authorized',response={...simulatedInvoice(sale),reference:'SIM-'+job.id.slice(0,8).toUpperCase(),authorizedAt:at(),validFiscal:false,amount:sale.total};
   if(scenario==='rejection'){status='rejected';response={code:'SIM_INVALID_RECEIVER',message:'Receptor rechazado en simulación. Corregí datos y reintentá la misma operación.'}}
   if(scenario==='unavailable'){status='queued';response={code:'SIM_SERVICE_DOWN',message:'Servicio no disponible antes del envío. Venta conservada; puede reintentarse.'}}
   if(['ok','timeout'].includes(scenario))await c.query('INSERT INTO obal_fiscal_simulator(job_id,receipt) VALUES($1,$2) ON CONFLICT(job_id) DO NOTHING',[job.id,response]);
@@ -37,3 +37,40 @@ export async function reconcile({company,saleId}){return tx(async c=>{
  if(!receipt)return job; // Not found is not proof of rejection; preserve uncertainty.
  return (await c.query("UPDATE obal_fiscal_jobs SET status='authorized',response=$2,attempts=$3,updated_at=now() WHERE id=$1 RETURNING *",[job.id,receipt,JSON.stringify([...job.attempts,{at:at(),status:'authorized',code:'RECOVERED_BY_QUERY'}])])).rows[0];
 })}
+
+export function simulatedInvoice(sale){
+ const f=sale.fiscal||{},condition=f.condition||'Consumidor final';
+ const letter=suggestedClass('Responsable inscripto',condition==='Monotributo'?'Monotributista':condition);
+ const cuit=String(f.cuit||'').replace(/[ -]/g,'');
+ if((cuit||letter==='A')&&(!validCuit(cuit)||/^0+$/.test(cuit)))throw new AppError(422,'INVALID_CUIT','Revisá el CUIT del receptor.');
+ if(!['Responsable inscripto','Monotributo','Monotributista','Exento','Consumidor final'].includes(condition))throw new AppError(422,'CONDITION','Verificá la condición fiscal.');
+ if(f.type?.startsWith('Factura ')&&f.type!=='Factura '+letter+' demo')throw new AppError(422,'LETTER','La letra no coincide con la condición del receptor.');
+ return {letter,kind:'Factura '+letter,condition,cuit,customer:f.registry?.cuit===cuit?f.registry.name:sale.client,address:f.registry?.cuit===cuit?f.registry.address:'',tax:sale.taxPreview||null,notes:[],sandboxOnly:true};
+}
+export function withCredit(receipt,{amount,reason,requestId},actorId){
+ if(!receipt?.sandboxOnly||receipt.validFiscal!==false||!['A','B'].includes(receipt.letter))throw new AppError(409,'NO_INVOICE','Se necesita una factura de prueba A o B.');
+ const cents=Math.round(amount*100),text=String(reason||'').trim();
+ if(typeof amount!=='number'||!Number.isSafeInteger(cents)||amount!==cents/100||cents<=0||text.length<3||text.length>200||!/^\w{8}-[\da-f-]{27}$/i.test(requestId))throw new AppError(422,'BAD_CREDIT','Revisá importe y motivo de la nota.');
+ const prior=receipt.notes.find(n=>n.requestId===requestId);
+ if(prior){
+  if(prior.cents!==cents||prior.reason!==text)throw new AppError(409,'CONFLICT','La solicitud original tenía otros datos.');
+  return receipt;
+ }
+ const available=Math.round(receipt.amount*100)-receipt.notes.reduce((a,n)=>a+n.cents,0);
+ if(!Number.isSafeInteger(available)||cents>available)throw new AppError(409,'OVER_CREDIT','El importe supera el saldo de la factura.');
+ const note={requestId,actorId,reason:text,cents,at:at(),kind:'Nota de crédito '+receipt.letter,reference:'NC-'+receipt.reference+'-'+(receipt.notes.length+1),original:receipt.reference,validFiscal:false};
+ return {...receipt,notes:[...receipt.notes,note]};
+}
+export async function credit(input,actorId){
+ if(process.env.FISCAL_MODE!=='simulation'||process.env.FISCAL_LIVE_ENABLED==='true')throw new AppError(422,'BLOCKED','Solo se permite simular.');
+ return tx(async c=>{
+  const job=(await c.query("SELECT * FROM obal_fiscal_jobs WHERE company=$1 AND sale_id=$2 AND environment='simulation' AND status='authorized' FOR UPDATE",[input.company,input.saleId])).rows[0];
+  if(!job)throw new AppError(409,'NO_JOB','Falta factura de prueba.');
+  const response=withCredit(job.response,input,actorId);
+  if(response!==job.response){
+   await c.query('UPDATE obal_fiscal_jobs SET response=$2,updated_at=now() WHERE id=$1',[job.id,response]);
+   await c.query('UPDATE obal_fiscal_simulator SET receipt=$2 WHERE job_id=$1',[job.id,response]);
+  }
+  return {...job,response};
+ });
+}

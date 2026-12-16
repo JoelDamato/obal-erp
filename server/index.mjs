@@ -10,10 +10,11 @@ import {resolve,extname,sep} from 'node:path';
 import {randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
 import {root,pool,AppError} from './db.mjs';
 import {readState} from './store.mjs';
-import {issue,reconcile,listJobs,fiscalCatalog,validCuit} from './fiscal.mjs';
+import {lookup} from './registry.mjs';
+import {credit,issue,reconcile,listJobs,fiscalCatalog,validCuit} from './fiscal.mjs';
 import {preflight} from './arca.mjs';
 import {authHandler,principal,permit,createInvite} from './auth.mjs';
-import {command,projectState,commandRoles,syncFiscal} from './commands.mjs';
+import {command,projectState,commandRoles} from './commands.mjs';
 import {activate,rateLimit,updateMember,recoveryLink,revokeInvite} from './access.mjs';
 import {maintain} from './maintenance.mjs';
 import {cloudBackup} from './cloud-backup.mjs';
@@ -69,9 +70,21 @@ export default async function handler(req,res){let event;const started=performan
   if(path==='/api/fiscal/preflight'&&req.method==='POST'&&ui){const b=await body(req);permit(actor,['Dirección','Administración'],b.company);return json(res,200,await preflight(b.company));}
   if(path==='/api/fiscal/catalogs'&&req.method==='GET'&&ui)return json(res,200,{...fiscalCatalog,mode:'simulation'});
   if(path==='/api/fiscal/jobs'&&req.method==='GET'&&ui){const own=actor.role==='Caja'?(await readState()).payload.sales.filter(s=>s.userId===actor.id).map(s=>s.id):null;return json(res,200,{jobs:(await listJobs()).filter(j=>actor.companies.includes(j.company)&&(!own||own.includes(j.sale_id)))});}
-  if(path==='/api/fiscal/issue'&&req.method==='POST'&&ui){const b=await body(req);permit(actor,['Dirección','Administración','Caja'],b.company);if(actor.role==='Caja'){const state=await readState();if(!state.payload.sales.some(s=>s.id===b.saleId&&s.userId===actor.id))throw new AppError(403,'FORBIDDEN','Comprobante de otra caja');}const result=await issue(b);await syncFiscal();return json(res,200,result);}
-  if(path==='/api/fiscal/reconcile'&&req.method==='POST'&&ui){const b=await body(req);permit(actor,['Dirección','Administración','Caja'],b.company);if(actor.role==='Caja'){const state=await readState();if(!state.payload.sales.some(s=>s.id===b.saleId&&s.userId===actor.id))throw new AppError(403,'FORBIDDEN','Comprobante de otra caja');}const result=await reconcile(b);await syncFiscal();return json(res,200,result);}
-  if(path==='/api/fiscal/taxpayer'&&req.method==='POST'&&ui){const b=await body(req);if(!validCuit(String(b.cuit)))throw new AppError(422,'INVALID_CUIT','CUIT inválido: revisar dígito verificador.');return json(res,503,{code:'PADRON_NOT_CONFIGURED',message:'Padrón no conectado. La venta se conserva; no se inventan razón social ni condición fiscal.'})}
+  if(path==='/api/fiscal/issue'&&req.method==='POST'&&ui){const b=await body(req);permit(actor,['Dirección','Administración','Caja'],b.company);if(actor.role==='Caja'){const state=await readState();if(!state.payload.sales.some(s=>s.company===b.company&&s.id===b.saleId&&s.userId===actor.id))throw new AppError(403,'FORBIDDEN','Comprobante de otra caja');}const result=await issue(b);return json(res,200,result);}
+  if(path==='/api/fiscal/reconcile'&&req.method==='POST'&&ui){const b=await body(req);permit(actor,['Dirección','Administración','Caja'],b.company);if(actor.role==='Caja'){const state=await readState();if(!state.payload.sales.some(s=>s.company===b.company&&s.id===b.saleId&&s.userId===actor.id))throw new AppError(403,'FORBIDDEN','Comprobante de otra caja');}const result=await reconcile(b);return json(res,200,result);}
+  if(['/api/fiscal/taxpayer','/api/fiscal/credit','/api/fiscal/document'].includes(path)&&req.method==='POST'&&ui){
+   const b=await body(req);
+   permit(actor,['Dirección','Administración','Caja'],b.company);
+   if(b.company!=='Obal')throw new AppError(422,'COMPANY','Seleccioná OBAL.');
+   if(path.endsWith('/taxpayer')){
+    await rateLimit('registry:'+actor.id);
+    return json(res,200,await lookup(b.company,b.cuit));
+   }
+   if(actor.role==='Caja'&&!(await readState()).payload.sales.some(s=>s.company===b.company&&s.company===b.company&&s.id===b.saleId&&s.userId===actor.id))throw new AppError(403,'FORBIDDEN','Venta de otra caja.');
+   if(path.endsWith('/credit'))return json(res,200,await credit(b,actor.id));
+   const job=(await pool.query("SELECT id,status,sale_id,company,response,attempts FROM obal_fiscal_jobs WHERE company=$1 AND sale_id=$2 AND environment='simulation'",[b.company,b.saleId])).rows[0];
+   return json(res,200,{job:job||null});
+  }
   if(['/api/products','/api/stock','/api/catalog/suggestions'].includes(path)){
    const company=url.searchParams.get('company');if(!['Obal','Villa Allende'].includes(company))throw new AppError(422,'COMPANY_REQUIRED','Informá empresa: Obal o Villa Allende');
    if(ui)permit(actor,null,company);const state=await readState();if(!state.payload)throw new AppError(409,'NOT_INITIALIZED','Importación inicial pendiente');

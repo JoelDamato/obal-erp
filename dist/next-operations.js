@@ -58,15 +58,52 @@ function locationForm(id){if(!guard())return;const p=pby(id),loc=locationsFor(p)
 function transferLocation(e,id){const f=values(e);if(!guard()||!['Dirección','Compras y stock'].includes(user.role))return;const p=pby(id),qty=+f.qty;if(!p||!f.requestId||db.transfers.some(t=>t.id===f.requestId))return;const loc=locationsFor(p),to=f.to?.trim();if(!to||['__proto__','constructor','prototype'].includes(to)||to===f.from||!Object.hasOwn(loc,f.from)||!Number.isFinite(qty)||qty<=0||qty>loc[f.from]||p.unit==='un'&&!Number.isInteger(qty)||!f.reason?.trim())return toast('Revisá origen, destino, cantidad y motivo');loc[f.from]-=qty;loc[to]=(Object.hasOwn(loc,to)?loc[to]:0)+qty;db.transfers.push({id:f.requestId,company:co(),productId:id,qty,from:f.from,to,reason:f.reason,at:opNow(),by:user.name});log('Traslado interno recibido',p.code+' · '+qty+' · '+f.from+' → '+to);finish('Traslado registrado; stock total sin cambios')}
 let fiscalJobs=[],fiscalBusy=false;
 const fiscalLabels={queued:'Pendiente / reintentable',processing:'Enviando',unknown:'Resultado incierto · consultar',rejected:'Rechazada · corregir datos',authorized:'Autorizada en simulación',blocked:'Configuración pendiente'};
-async function refreshFiscalJobs(){if(!window.obalApi)return;try{fiscalJobs=(await obalApi('/api/fiscal/jobs')).jobs;for(const j of fiscalJobs){const s=db.sales.find(s=>s.id===j.sale_id&&s.company===j.company);if(s&&j.status==='authorized'){s.invoiceReference=j.response.reference;s.documentStatus='invoiced';s.fiscal={...s.fiscal,jobId:j.id,status:fiscalLabels.authorized};db.customerOrders.filter(o=>o.saleId===s.id&&o.company===s.company).forEach(o=>o.invoiced=true)}}save();}catch(e){toast(e.message)}}
-const oldFiscalForm=fiscalForm;fiscalForm=function(id){if(!window.obalApi)return oldFiscalForm(id);const s=db.sales.find(s=>s.id===id&&s.company===co());if(!s)return;const j=fiscalJobs.find(j=>j.sale_id===id&&j.company===co());modal('Comprobante y recuperación · '+esc(id),`<p>${esc(s.client)} · ${money(s.total)}</p><div class="notice"><b>Ensayo sin validez fiscal.</b> Venta, stock y cobro ya registrados. El comprobante se procesa por separado y queda en Neon.</div><p>Estado: <b>${esc(j?fiscalLabels[j.status]:s.invoiceReference?'Vinculada':'Sin envío')}</b> · ${esc(s.invoiceReference||'')}</p>${j?.response?.message?`<p>${esc(j.response.message)}</p>`:''}<div class="actions"><button onclick="runFiscal('${id}','ok')" ${s.invoiceReference||j?.status==='unknown'||fiscalBusy?'disabled':''}>Emitir / reintentar simulación</button><button onclick="runFiscal('${id}','query')" ${!j||fiscalBusy?'disabled':''}>Consultar resultado</button><button onclick="printSaleCopy('${id}')" ${!s.invoiceReference?'disabled':''}>Reimprimir copia</button></div><details><summary>Probar incidentes de mostrador</summary><button onclick="runFiscal('${id}','rejection')" ${s.invoiceReference?'disabled':''}>Rechazo de datos</button><button onclick="runFiscal('${id}','unavailable')" ${s.invoiceReference?'disabled':''}>Servicio caído antes de enviar</button><button onclick="runFiscal('${id}','timeout')" ${s.invoiceReference?'disabled':''}>Autorizada pero respuesta perdida</button></details>${table(['FECHA','RESULTADO'],(j?.attempts||[]).map(a=>`<tr><td>${esc(a.at)}</td><td>${esc(fiscalLabels[a.status]||a.status)} · ${esc(a.code)}</td></tr>`))}<p>Ante resultado incierto no se cambia número ni empresa y no se crea otra venta. Primero se consulta.</p>`)};
-async function runFiscal(id,scenario){if(fiscalBusy||!guard())return;fiscalBusy=true;const company=co();try{await flushDatabase();const job=await obalApi(scenario==='query'?'/api/fiscal/reconcile':'/api/fiscal/issue','POST',{company,saleId:id,scenario});fiscalJobs=fiscalJobs.filter(j=>j.id!==job.id);fiscalJobs.unshift(job);const s=db.sales.find(s=>s.id===id&&s.company===company);if(job.status==='authorized'&&s){s.invoiceReference=job.response.reference;s.documentStatus='invoiced';s.fiscal={...s.fiscal,jobId:job.id,status:fiscalLabels[job.status]};db.customerOrders.filter(o=>o.saleId===id&&o.company===company).forEach(o=>o.invoiced=true);save();await flushDatabase();}toast(fiscalLabels[job.status]);}catch(e){toast(e.message||'Respuesta incierta: conservá la venta y consultá el resultado.');await refreshFiscalJobs();}finally{fiscalBusy=false;render();fiscalForm(id)}}
-function printSaleCopy(id){const s=db.sales.find(s=>s.id===id&&s.company===co());if(!s?.invoiceReference)return toast('No hay comprobante vinculado para imprimir');const win=window.open('','_blank');if(!win)return toast('Habilitá la ventana de impresión; el comprobante sigue guardado');win.document.write(`<!doctype html><meta charset="utf-8"><title>OBAL · Copia ${esc(s.id)}</title><style>body{font:15px system-ui;max-width:700px;margin:40px auto}td,th{padding:8px;text-align:left}h1{border-bottom:4px solid #f47b20}</style><h1>OBAL · COPIA DE ENSAYO</h1><p>SIN VALIDEZ FISCAL · ${esc(s.invoiceReference)} · ${esc(s.company)}</p><p>${esc(s.client)} · ${esc(s.id)}</p>${table(['ARTÍCULO','UNIDADES','IMPORTE'],s.lines.map(l=>`<tr><td>${esc(pby(l.id)?.name)}</td><td>${num(l.units)}</td><td>${money(l.qty*l.price)}</td></tr>`))}<h2>Total ${money(s.total)}</h2><p>Seña aplicada ${money(s.advanceApplied||0)} · Cobrado al confirmar ${money(s.collectedNow??s.total)}</p><button onclick="window.print()">Imprimir copia</button>`);win.document.close()}
-async function consultTaxpayer(){const input=document.querySelector('[name=cuit]');if(!window.obalApi||!input)return;try{const r=await obalApi('/api/fiscal/taxpayer','POST',{company:co(),cuit:input.value.replace(/\D/g,'')});toast(r.message)}catch(e){toast(e.message)}}
+async function refreshFiscalJobs(){if(!window.obalApi)return;try{fiscalJobs=(await obalApi('/api/fiscal/jobs')).jobs;for(const j of fiscalJobs){const s=db.sales.find(s=>s.id===j.sale_id&&s.company===j.company);if(s&&j.status==='authorized'&&!j.response?.sandboxOnly){s.invoiceReference=j.response.reference;s.documentStatus='invoiced';s.fiscal={...s.fiscal,jobId:j.id,status:fiscalLabels.authorized};db.customerOrders.filter(o=>o.saleId===s.id&&o.company===s.company).forEach(o=>o.invoiced=true)}}save();}catch(e){toast(e.message)}}
+const oldFiscalForm=fiscalForm;fiscalForm=async function(id){if(!window.obalApi)return oldFiscalForm(id);const s=db.sales.find(s=>s.id===id&&s.company===co());if(!s)return;let j=fiscalJobs.find(j=>j.sale_id===id&&j.company===co());
+if(co()==='Obal'){
+ try{j=(await obalApi('/api/fiscal/document','POST',{company:co(),saleId:id})).job}
+ catch(e){toast(e.message);return}
+ if(co()!==s.company)return;
+}
+modal('Comprobante y recuperación · '+esc(id),`<p>${esc(s.client)} · ${money(s.total)}</p><div class="notice"><b>Ensayo sin validez fiscal.</b> Venta, stock y cobro ya registrados. El comprobante se procesa por separado y queda en Neon.</div><section id="simulation-detail"></section><p>Estado: <b>${esc(j?fiscalLabels[j.status]:s.invoiceReference?'Vinculada':'Sin envío')}</b> · ${esc(s.invoiceReference||'')}</p>${j?.response?.message?`<p>${esc(j.response.message)}</p>`:''}<div class="actions"><button onclick="runFiscal('${id}','ok')" ${s.invoiceReference||j?.status==='authorized'||j?.status==='unknown'||fiscalBusy?'disabled':''}>Emitir / reintentar simulación</button><button onclick="runFiscal('${id}','query')" ${!j||fiscalBusy?'disabled':''}>Consultar resultado</button><button onclick="printSaleCopy('${id}')" ${!s.invoiceReference&&!j?.response?.sandboxOnly?'disabled':''}>Reimprimir copia</button></div><details><summary>Probar incidentes de mostrador</summary><button onclick="runFiscal('${id}','rejection')" ${s.invoiceReference?'disabled':''}>Rechazo de datos</button><button onclick="runFiscal('${id}','unavailable')" ${s.invoiceReference?'disabled':''}>Servicio caído antes de enviar</button><button onclick="runFiscal('${id}','timeout')" ${s.invoiceReference?'disabled':''}>Autorizada pero respuesta perdida</button></details>${table(['FECHA','RESULTADO'],(j?.attempts||[]).map(a=>`<tr><td>${esc(a.at)}</td><td>${esc(fiscalLabels[a.status]||a.status)} · ${esc(a.code)}</td></tr>`))}<p>Ante resultado incierto no se cambia número ni empresa y no se crea otra venta. Primero se consulta.</p>`);renderSimulation(s,j)};
+async function runFiscal(id,scenario){if(fiscalBusy||!guard())return;fiscalBusy=true;const company=co();try{await flushDatabase();const job=await obalApi(scenario==='query'?'/api/fiscal/reconcile':'/api/fiscal/issue','POST',{company,saleId:id,scenario});fiscalJobs=fiscalJobs.filter(j=>j.id!==job.id);fiscalJobs.unshift(job);const s=db.sales.find(s=>s.id===id&&s.company===company);if(job.status==='authorized'&&s&&!job.response?.sandboxOnly){s.invoiceReference=job.response.reference;s.documentStatus='invoiced';s.fiscal={...s.fiscal,jobId:job.id,status:fiscalLabels[job.status]};db.customerOrders.filter(o=>o.saleId===id&&o.company===company).forEach(o=>o.invoiced=true);save();await flushDatabase();}toast(fiscalLabels[job.status]);}catch(e){toast(e.message||'Respuesta incierta: conservá la venta y consultá el resultado.');await refreshFiscalJobs();}finally{fiscalBusy=false;render();fiscalForm(id)}}
+function printSaleCopy(id){if(currentSimulation?.sale.id===id&&currentSimulation.receipt?.sandboxOnly)return printSimulation();const s=db.sales.find(s=>s.id===id&&s.company===co());if(!s?.invoiceReference)return toast('No hay comprobante vinculado para imprimir');const win=window.open('','_blank');if(!win)return toast('Habilitá la ventana de impresión; el comprobante sigue guardado');win.document.write(`<!doctype html><meta charset="utf-8"><title>OBAL · Copia ${esc(s.id)}</title><style>body{font:15px system-ui;max-width:700px;margin:40px auto}td,th{padding:8px;text-align:left}h1{border-bottom:4px solid #f47b20}</style><h1>OBAL · COPIA DE ENSAYO</h1><p>SIN VALIDEZ FISCAL · ${esc(s.invoiceReference)} · ${esc(s.company)}</p><p>${esc(s.client)} · ${esc(s.id)}</p>${table(['ARTÍCULO','UNIDADES','IMPORTE'],s.lines.map(l=>`<tr><td>${esc(pby(l.id)?.name)}</td><td>${num(l.units)}</td><td>${money(l.qty*l.price)}</td></tr>`))}<h2>Total ${money(s.total)}</h2><p>Seña aplicada ${money(s.advanceApplied||0)} · Cobrado al confirmar ${money(s.collectedNow??s.total)}</p><button onclick="window.print()">Imprimir copia</button>`);win.document.close()}
+function registryText(){
+ const r=fiscalDraft.registry;
+ return co()==='Obal'&&r&&r.cuit===fiscalDraft.cuit?[r.name,r.address,r.condition||'Condición sin confirmar. Revisá antes de simular.'].filter(Boolean).join(' · '):'';
+}
+function changeReceiver(select){
+ const f=select.form;
+ fiscalDraft.condition=select.value;
+ fiscalDraft.type=f.elements.voucher.value=['Responsable inscripto','Monotributo'].includes(select.value)?'Factura A demo':'Factura B demo';
+}
+function resetReceiver(input){
+ const f=input.form;
+ delete fiscalDraft.registry;
+ fiscalDraft.cuit=input.value;
+ fiscalDraft.condition=f.elements.condition.value='Consumidor final';
+ fiscalDraft.type=f.elements.voucher.value='Ticket demo';
+ f.querySelector('[data-registry]').textContent='';
+}
+async function consultTaxpayer(button){
+ const f=button.form,input=f.elements.cuit,out=f.querySelector('[data-registry]');
+ const cuit=input.value.replace(/[ .-]/g,'');
+ if(!/^\d{11}$/.test(cuit)){out.textContent='Ingresá los 11 dígitos del CUIT.';return}
+ resetReceiver(input);
+ button.disabled=true;out.textContent='Consultando el padrón de ARCA…';
+ try{
+  const r=await obalApi('/api/fiscal/taxpayer','POST',{company:co(),cuit});
+  if(!input.isConnected||co()!=='Obal'||input.value.replace(/[ .-]/g,'')!==cuit)return;
+  fiscalDraft.cuit=input.value=cuit;fiscalDraft.registry=r;
+  if(r.condition){f.elements.condition.value=r.condition;changeReceiver(f.elements.condition)}
+  out.textContent=registryText();
+ }catch(e){out.textContent=e.message+' Podés vender sin emitir.'}
+ finally{button.disabled=false}
+}
 demoCuit=consultTaxpayer;
 if(!nav.some(n=>n[0]==='fiscal'))nav.splice(nav.findIndex(n=>n[0]==='settings'),0,['fiscal',typeof sidebarIcons==='undefined'?'▤':sidebarIcons.finance,'Facturación y conexión']);
 opRolePages.Administración.push('fiscal');
-views.fiscal=function(){set(heading('MOSTRADOR / CONTROL','Facturación y conexión','Cola persistida, recuperación de respuestas y reimpresión independiente.',`<button onclick="refreshFiscalJobs().then(()=>views.fiscal())">Actualizar estado</button>`)+`<div class="notice"><b>Modo simulación.</b> La base está conectada. Emisión ARCA real bloqueada hasta recibir certificados, permisos, mapeo fiscal y completar homologación. No se usa el CUIT ni el certificado de Acelerator.</div><section class="card"><h3>Conexiones por empresa</h3>${table(['EMPRESA','ESTADO','FALTA VALIDAR'],['Obal','Villa Allende'].map(c=>`<tr><td>${esc(c)}</td><td>Pendiente contador</td><td>CUIT, condición, punto Web Services, certificados y relaciones WSFE/padrón, comprobantes habilitados, IVA por artículo.</td></tr>`))}<p>OBAL y Facturas 2 son vistas operativas; no determinan por sí mismas un CUIT ni un punto fiscal. El emisor se fija por operación y requiere mapeo aprobado.</p></section>`+table(['VENTA','EMPRESA','ESTADO','ÚLTIMO RESULTADO',''],fiscalJobs.filter(j=>co()==='Todas'||j.company===co()).map(j=>`<tr><td>${esc(j.sale_id)}</td><td>${esc(j.company)}</td><td>${esc(fiscalLabels[j.status])}</td><td>${esc(j.response?.message||j.response?.reference||'')}</td><td><button onclick="fiscalForm('${j.sale_id}')">Resolver / ver</button></td></tr>`))+`<section class="card"><h3>Verificación previa a abrir caja real</h3><p>Certificado vigente y clave correspondiente; permisos WSAA/WSFE y padrón por separado; consulta de puntos de venta y catálogos de comprobantes, documentos, IVA y condición del receptor; numeración por CUIT/punto/tipo; prueba de recuperación e impresión.</p><p>Rechazo: corregir el dato. Corte antes del envío: reintentar el mismo trabajo. Corte después del envío: consultar resultado antes de repetir. Impresora: reimprimir el mismo comprobante, nunca crear otra venta.</p><a href="pendientes-implementacion.txt" download>Descargar pedidos de información y checklist</a></section>`)};
+views.fiscal=function(){set(heading('MOSTRADOR / CONTROL','Facturación y conexión','Cola persistida, recuperación de respuestas y reimpresión independiente.',`<button onclick="refreshFiscalJobs().then(()=>views.fiscal())">Actualizar estado</button>`)+`<div class="notice"><b>Modo simulación.</b> La base está conectada. Las facturas y notas de crédito de ensayo no generan CAE ni alteran la caja. Emisión real bloqueada hasta completar homologación. No se usa el CUIT ni el certificado de Acelerator.</div><section class="card"><h3>Conexiones por empresa</h3>${table(['EMPRESA','ESTADO','FALTA VALIDAR'],['Obal','Villa Allende'].map(c=>`<tr><td>${esc(c)}</td><td>${c==='Obal'?'Certificado y permisos confirmados':'Sin configurar'}</td><td>Punto exclusivo para el ERP, IVA por artículo y homologación.</td></tr>`))}<p>OBAL y Facturas 2 son vistas operativas; no determinan por sí mismas un CUIT ni un punto fiscal. El emisor se fija por operación y requiere mapeo aprobado.</p></section>`+table(['VENTA','EMPRESA','ESTADO','ÚLTIMO RESULTADO',''],fiscalJobs.filter(j=>co()==='Todas'||j.company===co()).map(j=>`<tr><td>${esc(j.sale_id)}</td><td>${esc(j.company)}</td><td>${esc(fiscalLabels[j.status])}</td><td>${esc(j.response?.message||j.response?.reference||'')}</td><td><button onclick="fiscalForm('${j.sale_id}')">Resolver / ver</button></td></tr>`))+`<section class="card"><h3>Verificación previa a abrir caja real</h3><p>Certificado vigente y clave correspondiente; permisos WSAA/WSFE y padrón por separado; consulta de puntos de venta y catálogos de comprobantes, documentos, IVA y condición del receptor; numeración por CUIT/punto/tipo; prueba de recuperación e impresión.</p><p>Rechazo: corregir el dato. Corte antes del envío: reintentar el mismo trabajo. Corte después del envío: consultar resultado antes de repetir. Impresora: reimprimir el mismo comprobante, nunca crear otra venta.</p><a href="pendientes-implementacion.txt" download>Descargar pedidos de información y checklist</a></section>`)};
 const settingsNext=views.settings;views.settings=function(){settingsNext();document.querySelector('#content').insertAdjacentHTML('afterbegin',`<section class="card"><h3>OBAL · Base y servicios</h3><p>${window.OBAL_BOOT?'Neon Postgres conectado · obal-erp-dev · São Paulo. El aviso inferior distingue borrador local de guardado confirmado.':'Prueba aislada sin servidor.'}</p><p>Perfiles de demostración; solo servidor local. No abrir a Internet ni usar como sistema fiscal productivo todavía.</p><button onclick="go('fiscal');refreshFiscalJobs().then(()=>views.fiscal())">Facturación y conexión</button><button onclick="viewIaSuggestions()">Propuestas recibidas por API IA</button></section>`)};
 async function viewIaSuggestions(){if(!operationalPermission('admin')||!window.obalApi)return;try{const {items}=await obalApi('/api/suggestions');modal('Propuestas IA · revisión humana',`<p>La API recibe filas pero no confirma compras, ventas ni stock. Abrí Stock → Carga masiva para validar los datos antes de aplicarlos.</p>`+table(['ID','EMPRESA','FILAS','FECHA'],items.map(i=>`<tr><td>${esc(i.id)}</td><td>${esc(i.company)}</td><td>${i.payload.rows.length}</td><td>${esc(i.created_at)}</td></tr>`)))}catch(e){toast(e.message)}}
 const pendingNext=pendingNov5;pendingNov5=function(){pendingNext();document.querySelector('#modal').insertAdjacentHTML('afterbegin','<div class="notice">Actualización: pedidos multítem, señas, extensión de reservas, traslados internos, egresos y base Neon incorporados. Consulta el registro de entrega para distinguir lo implementado de las definiciones aún pendientes.</div>')};meetingCoverage=pendingNov5;
@@ -74,3 +111,51 @@ if(typeof window.setInterval==='function')window.setInterval(()=>{if(user&&docum
 save();render();
 
 const externalInvoiceNext=linkSaleInvoice;linkSaleInvoice=function(e,id){if(fiscalJobs.some(j=>j.sale_id===id&&j.company===co()&&['unknown','processing'].includes(j.status))){e.preventDefault();return toast('Consultá primero el envío fiscal incierto')}return externalInvoiceNext(e,id)};
+
+let currentSimulation;
+function renderSimulation(sale,job){
+ const el=document.querySelector('#simulation-detail');
+ if(!el)return;
+ const r=job?.response;
+ currentSimulation={sale,receipt:r};
+ if(!r?.sandboxOnly){
+  el.textContent=[sale.fiscal?.type,sale.fiscal?.condition,sale.fiscal?.cuit,sale.fiscal?.registry?.name].filter(Boolean).join(' · ');
+  return;
+ }
+ const available=(Math.round(r.amount*100)-r.notes.reduce((n,item)=>n+item.cents,0))/100;
+ el.innerHTML=`<h3>${esc(r.kind)} · ${esc(r.reference)}</h3>
+ <p>${esc([r.customer,r.cuit,r.condition,r.address].filter(Boolean).join(' · '))}</p>
+ <p>Original ${money(r.amount)} · Saldo para notas <b>${money(available)}</b></p>
+ ${r.notes.map((n,i)=>`<p>${esc(n.kind)} · ${money(n.cents/100)} · ${esc(n.reason)} <button onclick="printSimulation(${i})">Imprimir ${esc(n.reference)}</button></p>`).join('')}
+ ${available>0&&sale.company==='Obal'?`<details><summary>Nota de crédito total o parcial</summary>
+ <p>Solo simulación. No reintegra dinero ni modifica stock, saldos reales o caja.</p>
+ <form onsubmit="simulateCredit(event)">
+ ${field('Importe a acreditar',inp('amount',available,'number',`required min="0.01" max="${available}" step="0.01"`))}
+ ${field('Motivo',inp('reason','','text','required minlength="3" maxlength="200"'))}
+ <button class="primary" type="submit">Simular nota de crédito</button></form></details>`:''}`;
+}
+async function simulateCredit(e){
+ e.preventDefault();
+ const form=e.target,{sale}=currentSimulation;
+ if(fiscalBusy||sale.company!==co()||!guard())return;
+ fiscalBusy=true;form.querySelector('button').disabled=true;
+ form.dataset.requestId ||= crypto.randomUUID();
+ try{
+  const job=await obalApi('/api/fiscal/credit','POST',{company:sale.company,saleId:sale.id,requestId:form.dataset.requestId,amount:Number(form.elements.amount.value),reason:form.elements.reason.value});
+  if(form.isConnected){renderSimulation(sale,job);toast('Nota de crédito simulada. Sin validez fiscal.')}
+ }catch(err){toast(err.message);if(err.status===422)delete form.dataset.requestId}
+ finally{fiscalBusy=false;const btn=form.querySelector('button');if(btn)btn.disabled=false}
+}
+function printSimulation(index){
+ const {sale,receipt:r}=currentSimulation,n=r.notes[index],doc=n||r;
+ const w=window.open('','_blank');if(!w)return toast('Habilitá las ventanas de impresión.');
+ w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(doc.reference)}</title>
+ <style>body{max-width:680px;margin:40px auto;font:16px system-ui;color:#1c3046}h2{border-bottom:4px solid orange;padding-bottom:12px}td,th{padding:8px} @media print{button{display:none}}</style>
+ <b>OBAL · SIMULACIÓN SIN VALIDEZ FISCAL · SIN CAE</b>
+ <h2>${esc(doc.kind)} · ${esc(doc.reference)}</h2><p>${esc(n?.at||r.authorizedAt)} · Venta ${esc(sale.id)}</p>
+ <p>${esc([r.customer,r.cuit,r.condition,r.address].filter(Boolean).join(' · '))}</p>
+ ${n?`<p>Factura asociada ${esc(n.original)} · ${esc(n.reason)}</p>`:table(['Artículo','Cantidad','Importe'],sale.lines.map(l=>`<tr><td>${esc(pby(l.id)?.name||l.id)}</td><td>${num(l.qty)}</td><td>${money(l.qty*l.price)}</td></tr>`))}
+ <h2>${n?'Crédito':'Total'} ${money(n?n.cents/100:r.amount)}</h2>
+ ${!n&&r.tax?.complete?r.tax.groups.map(g=>`<p>Neto ${money(g.net)} · IVA de referencia ${num(g.rate)}% · ${money(g.vat)}</p>`).join(''):''}
+ <button onclick="window.print()">Imprimir / guardar PDF</button>`);w.document.close();
+}
