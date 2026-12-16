@@ -52,3 +52,12 @@ test('WSFEv1: A, B, NC A y NC B con asociación e IVA mixto',()=>{
   assert.throws(()=>testRequest({...data,original:{...original,balanceCents:1}}));
  }
 });
+
+test('OBAL comparte 00003 en factura y NC de prueba sin afectar otra empresa',()=>{
+ const invoice={...receipt,...simulatedInvoice({company:'Obal'})};
+ assert.equal(invoice.pointOfSale,'00003');
+ const nc=withCredit(invoice,{amount:100,reason:'Prueba',requestId:randomUUID()},'qa').notes[0];
+ assert.equal(nc.pointOfSale,'00003');
+ assert.equal(nc.validFiscal,false);
+ assert.equal(simulatedInvoice({company:'Villa Allende'}).pointOfSale,null);
+});
