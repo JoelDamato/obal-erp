@@ -1,3 +1,4 @@
+import https from 'node:https';
 import forge from 'node-forge';
 import {createPrivateKey,X509Certificate,randomBytes,createCipheriv,createDecipheriv,createHash} from 'node:crypto';
 import {XMLParser} from 'fast-xml-parser';
@@ -20,8 +21,22 @@ export function taxpayer(data,cuit){
  address:[a?.direccion,a?.localidad,a?.descripcionProvincia].filter(Boolean).join(', '),
  condition:matches.length===1?matches[0]:null,checkedAt:new Date().toISOString()};
 }
+// WSFE offers a short finite-field DH group. Keep certificate validation and exclude DHE.
+function wsfePost(url,{headers,body,signal}){
+ return new Promise((resolve,reject)=>{
+  const req=https.request(url,{method:'POST',headers:{...headers,'Content-Length':Buffer.byteLength(body)},signal,
+   minVersion:'TLSv1.2',rejectUnauthorized:true,ciphers:'ECDHE+AESGCM:AES256-GCM-SHA384:AES128-GCM-SHA256'},res=>{
+   let xml='';res.setEncoding('utf8');
+   res.on('error',reject);
+   res.on('data',chunk=>{xml+=chunk;if(xml.length>3000000)res.destroy(Error('XML'))});
+   res.on('end',()=>resolve({ok:res.statusCode===200,text:async()=>xml}));
+  });
+  req.on('error',reject);req.end(body);
+ });
+}
 export async function soap(url,action,content){
- const res=await fetch(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(7500),
+ const post=url==='https://servicios1.afip.gov.ar/wsfev1/service.asmx'?wsfePost:fetch;
+ const res=await post(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(7500),
  headers:{'Content-Type':'text/xml; charset=utf-8',SOAPAction:'"'+action+'"'},
  body:'<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body>'+content+'</s:Body></s:Envelope>'});
  const xml=await res.text();

@@ -1,3 +1,6 @@
+import https from 'node:https';
+import {Readable} from 'node:stream';
+import {EventEmitter} from 'node:events';
 // Local only. npm install --no-save @electric-sql/pglite@0.4.1 in a disposable checkout.
 import {PGlite} from '@electric-sql/pglite';
 import {readFileSync} from 'node:fs';
@@ -22,7 +25,19 @@ await db.query("INSERT INTO obal_state(id,payload) VALUES('main',$1)",[state]);
 const a={role:'Dirección',id:'test',companies:['Obal']};
 const run=(action,b={},actor=a)=>pv6({company:'Obal',action,saleId:sale.id,...b},actor);
 let sent=0,timeout=false,reject=false,other=10;
-globalThis.fetch=async(url,{body})=>{
+globalThis.fetch=async()=>{throw Error('Red desactivada')};
+https.request=(url,opts,cb)=>{
+ assert.equal(opts.rejectUnauthorized,true);
+ const req=new EventEmitter();
+ req.end=async body=>{
+  try{
+   const xml=mockResponse(body);
+   const res=Readable.from([xml]);res.statusCode=200;cb(res);
+  }catch(e){req.emit('error',e)}
+ };
+ return req;
+};
+function mockResponse(body){
  const tag=k=>body.match(new RegExp('<'+k+'>(.*?)</'+k+'>'))?.[1];
  const method=body.match(/<(FE\w+) xmlns=/)[1],type=tag('CbteTipo'),n=tag('CbteDesde'),date=tag('CbteFch');
  let r;
@@ -33,7 +48,7 @@ globalThis.fetch=async(url,{body})=>{
   const outcome=reject?'R':'A';
   r=`<FeCabResp><Cuit>30715204173</Cuit><PtoVta>6</PtoVta><CbteTipo>${type}</CbteTipo><CantReg>1</CantReg><Resultado>${outcome}</Resultado></FeCabResp><FeDetResp><FECAEDetResponse><CbteDesde>${n}</CbteDesde><CbteHasta>${n}</CbteHasta><DocTipo>99</DocTipo><DocNro>0</DocNro><CbteFch>${date}</CbteFch><Resultado>${outcome}</Resultado>${reject?'':'<CAE>12345678901234</CAE><CAEFchVto>20270101</CAEFchVto>'}</FECAEDetResponse></FeDetResp>`;
  }else throw Error(method);
- return new Response(`<Envelope><Body><${method}Response><${method}Result>${r}</${method}Result></${method}Response></Body></Envelope>`);
+ return `<Envelope><Body><${method}Response><${method}Result>${r}</${method}Result></${method}Response></Body></Envelope>`;
 };
 const cmd={confirm:'EMITIR 00006',total:12100,cuit:'',letter:'B',condition:'Consumidor final',requestId:randomUUID()};
 await assert.rejects(run('invoice',cmd),/habilitar/);
