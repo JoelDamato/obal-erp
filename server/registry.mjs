@@ -20,7 +20,7 @@ export function taxpayer(data,cuit){
  address:[a?.direccion,a?.localidad,a?.descripcionProvincia].filter(Boolean).join(', '),
  condition:matches.length===1?matches[0]:null,checkedAt:new Date().toISOString()};
 }
-async function soap(url,action,content){
+export async function soap(url,action,content){
  const res=await fetch(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(7500),
  headers:{'Content-Type':'text/xml; charset=utf-8',SOAPAction:'"'+action+'"'},
  body:'<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body>'+content+'</s:Body></s:Envelope>'});
@@ -51,7 +51,7 @@ async function login(cfg,service){
  return {...t.credentials,until:t.header.expirationTime};
 }
 // Share encrypted tickets across cold starts. Never persist a private key or a plain token.
-async function cached(cfg,service){
+export async function cached(cfg,service){
  const key=createHash('sha256').update(cfg.pass+cfg.cert+service).digest();
  return tx(async db=>{
   await db.query('SELECT pg_advisory_xact_lock(7311864)');

@@ -5,7 +5,7 @@ const at=()=>new Date().toISOString();
 export const fiscalCatalog={source:'Catálogo ilustrativo para ensayo; requiere sincronización WSFE y aprobación contable',types:[{id:1,label:'Factura A',class:'A'},{id:6,label:'Factura B',class:'B'},{id:11,label:'Factura C',class:'C'}],receiverConditions:[{id:1,label:'Responsable inscripto'},{id:6,label:'Monotributista'},{id:5,label:'Consumidor final'},{id:4,label:'Exento'}],concepts:[{id:1,label:'Productos'},{id:2,label:'Servicios'},{id:3,label:'Productos y servicios'}]};
 export function validCuit(value){if(!/^\d{11}$/.test(value))return false;const n=[5,4,3,2,7,6,5,4,3,2].reduce((s,w,i)=>s+Number(value[i])*w,0);return (11-n%11)%11===Number(value[10]);}
 export function suggestedClass(issuer,receiver){if(issuer==='Monotributista')return 'C';if(issuer==='Responsable inscripto')return ['Responsable inscripto','Monotributista'].includes(receiver)?'A':'B';return null}
-export async function listJobs(){return (await pool.query('SELECT id,sale_id,company,environment,status,response,attempts,updated_at FROM obal_fiscal_jobs ORDER BY updated_at DESC LIMIT 200')).rows}
+export async function listJobs(){return (await pool.query('SELECT id,sale_id,company,environment,status,response,attempts,updated_at FROM obal_fiscal_jobs WHERE environment=\'simulation\' ORDER BY updated_at DESC LIMIT 200')).rows}
 export async function issue({company,saleId,scenario='ok'}){
  if(process.env.FISCAL_MODE!=='simulation'||process.env.FISCAL_LIVE_ENABLED==='true')throw new AppError(422,'LIVE_NOT_READY','Emisión real bloqueada: falta validar certificados, parámetros y homologación.');
  if(!['ok','rejection','timeout','unavailable'].includes(scenario))throw new AppError(422,'BAD_SCENARIO','Escenario inválido');

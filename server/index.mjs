@@ -1,3 +1,4 @@
+import {pv3,mode as pvMode} from './pv3.mjs';
 import {previewMigration,applyMigration} from './migration.mjs';
 import {operationalStatus,resolveOperationalEvent,recordOperation,reportPending} from './monitoring.mjs';
 import {readEvidence} from './attachments.mjs';
@@ -42,7 +43,7 @@ export default async function handler(req,res){let event;const started=performan
  if(path==='/api/access/activate'&&req.method==='POST'){await rateLimit('activate:'+((process.env.VERCEL?req.headers['x-vercel-forwarded-for']:req.socket?.remoteAddress)||'unknown'));return json(res,200,await activate(await body(req)));}
  if(path==='/api/cron/maintenance'&&req.method==='GET'){if(!process.env.CRON_SECRET||!safeEqual(req.headers.authorization,'Bearer '+process.env.CRON_SECRET))throw new AppError(401,'AUTH_REQUIRED','Acceso no autorizado');const maintenance=await maintain({force:true});const backup=process.env.BLOB_STORE_ID?await cloudBackup({oidcToken:process.env.VERCEL?req.headers['x-vercel-oidc-token']:undefined}):{configured:false};return json(res,200,{...maintenance,backup});}
  const actor=path.startsWith('/api/')?await principal(req):null;
- if(path==='/api/session'&&req.method==='GET'){permit(actor);return json(res,200,{user:actor,commands:Object.keys(commandRoles).filter(k=>commandRoles[k].includes(actor.role)),mode:'development',project:process.env.OBAL_PROJECT,database:'Neon Postgres · São Paulo',fiscal:'simulation'});}
+ if(path==='/api/session'&&req.method==='GET'){permit(actor);return json(res,200,{user:actor,commands:Object.keys(commandRoles).filter(k=>commandRoles[k].includes(actor.role)),mode:'development',project:process.env.OBAL_PROJECT,database:'Neon Postgres · São Paulo',fiscal:'simulation',pv3Panel:process.env.VERCEL_ENV==='production',wsfePv3:pvMode()});}
  if(path.startsWith('/api/')){
   if(actor?.role==='Depósito'&&!['/api/state','/api/stock','/api/commands','/api/operations/pending'].includes(path)&&!path.startsWith('/api/commands/'))throw new AppError(403,'FORBIDDEN','Acceso de depósito: stock y observaciones');
   const ui=!!actor,ia=safeEqual(req.headers.authorization,'Bearer '+process.env.OBAL_IA_TOKEN);
@@ -65,8 +66,14 @@ export default async function handler(req,res){let event;const started=performan
   if(path==='/api/commands'&&req.method==='POST'&&ui){const input=await body(req);event={actor,company:input.company,requestId:input.requestId};await maintain();return json(res,200,await command(actor,input));}
   if(path==='/api/access/invite'&&req.method==='POST'){permit(actor,['Dirección']);return json(res,201,await createInvite(actor,await body(req)));}
   if(path==='/api/access/users'&&req.method==='GET'){permit(actor,['Dirección']);return json(res,200,{users:(await pool.query('SELECT m.user_id,m.role,m.companies,m.stations,m.active,u.name,u.email FROM obal_members m JOIN "user" u ON u.id=m.user_id ORDER BY u.name')).rows.filter(u=>u.companies.every(c=>actor.companies.includes(c)))});}
-  if(path==='/api/health'&&req.method==='GET'){await pool.query('SELECT 1');return json(res,200,{ok:true,project:process.env.OBAL_PROJECT,database:'Neon',environment:'development',fiscal:'simulation'})}
+  if(path==='/api/health'&&req.method==='GET'){await pool.query('SELECT 1');return json(res,200,{ok:true,project:process.env.OBAL_PROJECT,database:'Neon',environment:'development',fiscal:'simulation',pv3Panel:process.env.VERCEL_ENV==='production',wsfePv3:pvMode()})}
   if(path==='/api/state'&&ui){if(req.method==='GET'){await maintain();if(url.searchParams.has('since')){const r=(await pool.query("SELECT revision FROM obal_state WHERE id='main'")).rows[0];if(String(r?.revision)===url.searchParams.get('since'))return json(res,200,{revision:r.revision,unchanged:true});}return json(res,200,projectState(await readState(actor),actor));}throw new AppError(405,'SNAPSHOT_DISABLED','El guardado completo fue reemplazado por operaciones transaccionales');}
+  if(path==='/api/fiscal/pv3'&&req.method==='POST'&&ui){
+   permit(actor,['Dirección','Administración','Caja'],'Obal');
+   const b=await body(req);
+   if(['invoice','credit','configure','check','query'].includes(b.action))await rateLimit('pv3:'+actor.id);
+   return json(res,200,await pv3(b,actor));
+  }
   if(path==='/api/fiscal/preflight'&&req.method==='POST'&&ui){const b=await body(req);permit(actor,['Dirección','Administración'],b.company);return json(res,200,await preflight(b.company));}
   if(path==='/api/fiscal/catalogs'&&req.method==='GET'&&ui)return json(res,200,{...fiscalCatalog,mode:'simulation'});
   if(path==='/api/fiscal/jobs'&&req.method==='GET'&&ui){const own=actor.role==='Caja'?(await readState()).payload.sales.filter(s=>s.userId===actor.id).map(s=>s.id):null;return json(res,200,{jobs:(await listJobs()).filter(j=>actor.companies.includes(j.company)&&(!own||own.includes(j.sale_id)))});}
