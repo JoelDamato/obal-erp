@@ -1,4 +1,5 @@
-import {pv6,pv6Enabled,mode as pvMode} from './pv6.mjs';
+import {publicProfile} from './issuers.mjs';
+import {pv6,fiscalService,mode as pvMode} from './pv6.mjs';
 import {previewMigration,applyMigration} from './migration.mjs';
 import {operationalStatus,resolveOperationalEvent,recordOperation,reportPending} from './monitoring.mjs';
 import {readEvidence} from './attachments.mjs';
@@ -43,7 +44,10 @@ export default async function handler(req,res){let event;const started=performan
  if(path==='/api/access/activate'&&req.method==='POST'){await rateLimit('activate:'+((process.env.VERCEL?req.headers['x-vercel-forwarded-for']:req.socket?.remoteAddress)||'unknown'));return json(res,200,await activate(await body(req)));}
  if(path==='/api/cron/maintenance'&&req.method==='GET'){if(!process.env.CRON_SECRET||!safeEqual(req.headers.authorization,'Bearer '+process.env.CRON_SECRET))throw new AppError(401,'AUTH_REQUIRED','Acceso no autorizado');const maintenance=await maintain({force:true});const backup=process.env.BLOB_STORE_ID?await cloudBackup({oidcToken:process.env.VERCEL?req.headers['x-vercel-oidc-token']:undefined}):{configured:false};return json(res,200,{...maintenance,backup});}
  const actor=path.startsWith('/api/')?await principal(req):null;
- if(path==='/api/session'&&req.method==='GET'){permit(actor);return json(res,200,{user:actor,commands:Object.keys(commandRoles).filter(k=>commandRoles[k].includes(actor.role)),mode:'development',project:process.env.OBAL_PROJECT,database:'Neon Postgres · São Paulo',fiscal:'simulation',pv6Enabled:actor.companies.includes('Obal')&&await pv6Enabled(),pv6Panel:process.env.VERCEL_ENV==='production',wsfePv6:pvMode()});}
+ if(path==='/api/session'&&req.method==='GET'){
+  permit(actor);
+  const issuers=Object.fromEntries(await Promise.all(actor.companies.filter(c=>['Obal','Villa Allende'].includes(c)).map(async c=>[c,{...publicProfile(c),enabled:await fiscalService(c).pv6Enabled()}])));
+  return json(res,200,{user:actor,commands:Object.keys(commandRoles).filter(k=>commandRoles[k].includes(actor.role)),mode:'development',project:process.env.OBAL_PROJECT,database:'Neon Postgres · São Paulo',fiscal:'simulation',issuers,pv6Enabled:!!issuers.Obal?.enabled,pv6Panel:process.env.VERCEL_ENV==='production',wsfePv6:pvMode()});}
  if(path.startsWith('/api/')){
   if(actor?.role==='Depósito'&&!['/api/state','/api/stock','/api/commands','/api/operations/pending'].includes(path)&&!path.startsWith('/api/commands/'))throw new AppError(403,'FORBIDDEN','Acceso de depósito: stock y observaciones');
   const ui=!!actor,ia=safeEqual(req.headers.authorization,'Bearer '+process.env.OBAL_IA_TOKEN);
@@ -69,8 +73,8 @@ export default async function handler(req,res){let event;const started=performan
   if(path==='/api/health'&&req.method==='GET'){await pool.query('SELECT 1');return json(res,200,{ok:true,project:process.env.OBAL_PROJECT,database:'Neon',environment:'development',fiscal:'simulation',pv6Panel:process.env.VERCEL_ENV==='production',wsfePv6:pvMode()})}
   if(path==='/api/state'&&ui){if(req.method==='GET'){await maintain();if(url.searchParams.has('since')){const r=(await pool.query("SELECT revision FROM obal_state WHERE id='main'")).rows[0];if(String(r?.revision)===url.searchParams.get('since'))return json(res,200,{revision:r.revision,unchanged:true});}return json(res,200,projectState(await readState(actor),actor));}throw new AppError(405,'SNAPSHOT_DISABLED','El guardado completo fue reemplazado por operaciones transaccionales');}
   if(path==='/api/fiscal/pv6'&&req.method==='POST'&&ui){
-   permit(actor,['Dirección','Administración','Caja'],'Obal');
    const b=await body(req);
+   permit(actor,['Dirección','Administración','Caja'],b.company);
    if(['invoice','credit','configure','check','query'].includes(b.action))await rateLimit('pv6:'+actor.id);
    return json(res,200,await pv6(b,actor));
   }
@@ -82,7 +86,7 @@ export default async function handler(req,res){let event;const started=performan
   if(['/api/fiscal/taxpayer','/api/fiscal/credit','/api/fiscal/document'].includes(path)&&req.method==='POST'&&ui){
    const b=await body(req);
    permit(actor,['Dirección','Administración','Caja'],b.company);
-   if(b.company!=='Obal')throw new AppError(422,'COMPANY','Seleccioná OBAL.');
+   if(!path.endsWith('/taxpayer')&&b.company!=='Obal')throw new AppError(422,'COMPANY','Seleccioná OBAL.');
    if(path.endsWith('/taxpayer')){
     await rateLimit('registry:'+actor.id);
     return json(res,200,await lookup(b.company,b.cuit));

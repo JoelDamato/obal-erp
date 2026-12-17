@@ -70,7 +70,7 @@ async function runFiscal(id,scenario){if(fiscalBusy||!guard())return;fiscalBusy=
 function printSaleCopy(id){if(currentSimulation?.sale.id===id&&currentSimulation.receipt?.sandboxOnly)return printSimulation();const s=db.sales.find(s=>s.id===id&&s.company===co());if(!s?.invoiceReference)return toast('No hay comprobante vinculado para imprimir');const win=window.open('','_blank');if(!win)return toast('Habilitá la ventana de impresión; el comprobante sigue guardado');win.document.write(`<!doctype html><meta charset="utf-8"><title>OBAL · Copia ${esc(s.id)}</title><style>body{font:15px system-ui;max-width:700px;margin:40px auto}td,th{padding:8px;text-align:left}h1{border-bottom:4px solid #f47b20}</style><h1>OBAL · COPIA DE ENSAYO</h1><p>SIN VALIDEZ FISCAL · ${esc(s.invoiceReference)} · ${esc(s.company)}</p><p>${esc(s.client)} · ${esc(s.id)}</p>${table(['ARTÍCULO','UNIDADES','IMPORTE'],s.lines.map(l=>`<tr><td>${esc(pby(l.id)?.name)}</td><td>${num(l.units)}</td><td>${money(l.qty*l.price)}</td></tr>`))}<h2>Total ${money(s.total)}</h2><p>Seña aplicada ${money(s.advanceApplied||0)} · Cobrado al confirmar ${money(s.collectedNow??s.total)}</p><button onclick="window.print()">Imprimir copia</button>`);win.document.close()}
 function registryText(){
  const r=fiscalDraft.registry;
- return co()==='Obal'&&r&&r.cuit===fiscalDraft.cuit?[r.name,r.address,r.condition||'Condición sin confirmar. Revisá antes de simular.'].filter(Boolean).join(' · '):'';
+ return r&&r.cuit===fiscalDraft.cuit?[r.name,r.address,r.condition||'Condición sin confirmar. Revisá antes de simular.'].filter(Boolean).join(' · '):'';
 }
 function changeReceiver(select){
  const f=select.form;
@@ -86,14 +86,14 @@ function resetReceiver(input){
  f.querySelector('[data-registry]').textContent='';
 }
 async function consultTaxpayer(button){
- const f=button.form,input=f.elements.cuit,out=f.querySelector('[data-registry]');
+ const company=co(),f=button.form,input=f.elements.cuit,out=f.querySelector('[data-registry]');
  const cuit=input.value.replace(/[ .-]/g,'');
  if(!/^\d{11}$/.test(cuit)){out.textContent='Ingresá los 11 dígitos del CUIT.';return}
  resetReceiver(input);
  button.disabled=true;out.textContent='Consultando el padrón de ARCA…';
  try{
   const r=await obalApi('/api/fiscal/taxpayer','POST',{company:co(),cuit});
-  if(!input.isConnected||co()!=='Obal'||input.value.replace(/[ .-]/g,'')!==cuit)return;
+  if(!input.isConnected||co()!==company||input.value.replace(/[ .-]/g,'')!==cuit)return;
   fiscalDraft.cuit=input.value=cuit;fiscalDraft.registry=r;
   if(r.condition){f.elements.condition.value=r.condition;changeReceiver(f.elements.condition)}
   out.textContent=registryText();

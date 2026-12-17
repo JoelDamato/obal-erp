@@ -20,7 +20,7 @@ const v=Buffer.concat([enc.update(JSON.stringify({token:'fake',sign:'fake'})),en
 await db.query("INSERT INTO obal_wsaa_cache VALUES('wsfe',$1,now()+interval '1 hour')",[Buffer.concat([iv,enc.getAuthTag(),v])]);
 const {pv6,matches,classify,fromSale}=await import('../server/pv6.mjs');
 const sale={company:'Obal',id:'V-000001',userId:'test',cashSessionId:'ABC',timestamp:new Date().toISOString(),total:121,fiscal:{condition:'Consumidor final'},lines:[{id:42,price:121,qty:1}]};
-const state={products:[{id:42,name:'Prueba'}],customerOrders:[],sales:[sale,{...sale,id:'V-000002'}]};
+const state={products:[{id:42,name:'Prueba'}],customerOrders:[],sales:[sale,{...sale,id:'V-000003',company:'Villa Allende'},{...sale,id:'V-000002'}]};
 await db.query("INSERT INTO obal_state(id,payload) VALUES('main',$1)",[state]);
 const a={role:'Dirección',id:'test',companies:['Obal']};
 const run=(action,b={},actor=a)=>pv6({company:'Obal',action,saleId:sale.id,...b},actor);
@@ -31,7 +31,10 @@ https.request=(url,opts,cb)=>{
  const req=new EventEmitter();
  req.end=async body=>{
   try{
-   const xml=mockResponse(body);
+   const villa=body.includes('<Cuit>30717588017</Cuit>');
+   if(villa)assert.ok(!body.includes('<PtoVta>6</PtoVta>'));
+   const answer=mockResponse(body);
+   const xml=villa?answer.replaceAll('30715204173','30717588017').replaceAll('>6</PtoVta>','>9</PtoVta>').replaceAll('>6</Nro>','>9</Nro>'):answer;
    const res=Readable.from([xml]);res.statusCode=200;cb(res);
   }catch(e){req.emit('error',e)}
  };
@@ -76,6 +79,37 @@ assert.equal(sent,4);assert.equal((await run('settings')).pending[0].number,'22'
 assert.equal(matches(doc,{Resultado:'A',CodAutorizacion:'12345678901234',PtoVta:4}),false);
 assert.equal(classify(doc,{}).status,'unknown');
 assert.throws(()=>fromSale({...sale,company:'Villa Allende'},[]));
+const company='Villa Allende',both={...a,companies:['Obal',company]};
+const villa=(action,data={})=>run(action,{company,saleId:'V-000003',...data},both);
+await assert.rejects(run('settings',{company}));
+await assert.rejects(run('status',{saleId:'V-000003'},both));
+await assert.rejects(villa('status',{saleId:sale.id}));
+await assert.rejects(villa('invoice',cmd));
+await assert.rejects(villa('settings',{issuer:'30715204173'}));
+assert.equal((await villa('settings')).mode,'off');
+assert.equal((await villa('settings')).config,null);
+process.env.VILLA_ALLENDE_ARCA_REGISTRY=process.env.OBAL_ARCA_REGISTRY;
+process.env.VILLA_ALLENDE_WSFE_POINT='00004';
+assert.equal((await villa('settings')).mode,'off');
+process.env.VILLA_ALLENDE_WSFE_POINT='00009';
+await db.query("INSERT INTO obal_wsaa_cache SELECT '30717588017:wsfe',sealed,expires FROM obal_wsaa_cache WHERE service='wsfe'");
+timeout=false;
+const activation={enabled:true,start:'2016-04-01',confirm:'00009',address:'Domicilio de prueba',iibb:'12345678'};
+await assert.rejects(villa('configure',{...activation,confirm:'00006'}));
+await villa('configure',activation);
+assert.equal((await villa('settings')).pending.length,0);
+await assert.rejects(villa('invoice',cmd));
+assert.equal(sent,4);
+const vc={...cmd,requestId:randomUUID(),confirm:'EMITIR 00009'};
+assert.equal((await villa('invoice',vc)).status,'authorized');
+assert.equal((await villa('credit',{...vc,reason:'Devolución',requestId:randomUUID()})).status,'authorized');
+const docs=(await villa('status')).docs;
+assert.equal(docs.length,2);
+assert.ok(docs.every(d=>d.reference.includes('00009-')&&d.registration===activation.iibb&&d.qr));
+assert.ok((await run('status')).docs.every(d=>d.reference.includes('00006-')));
+await villa('configure',{enabled:false});
+assert.equal((await run('settings')).config.enabled,true);
+console.log('OK dos emisores independientes, rechazos cruzados, suspensión aislada');
 await run('configure',{enabled:false});assert.equal((await run('settings')).config.enabled,false);
 console.log('OK · PostgreSQL local en memoria · permisos, bloqueo inicial, importes, CAE, QR, NC, doble envío, salto externo de número, rechazo, timeout, suspensión. Sin red.');
 await db.close();
