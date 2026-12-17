@@ -20,7 +20,14 @@ function operationsOverview(){
  const d=consolidatedOperations();
  return `<section class="card operations-overview"><div class="section-title"><h3>Central · ventas y compras · ${esc(co())}</h3><span class="pill">Todo el historial local</span></div><p class="muted">Facturadas y pendientes juntas, con el desglose de cada categoría.</p>`+table(['OPERACIONES','FACTURADAS','PENDIENTES DE FACTURA','TOTAL CENTRAL'],[['Ventas confirmadas',d.sales,d.salesTotal],['Compras recibidas',d.purchases,d.purchaseTotal]].map(([name,rows,total])=>`<tr><td><strong>${name}</strong></td>${rows.map(r=>`<td>${money(r.total)}<small>${r.count} ${name==='Ventas confirmadas'?'ventas':'recepciones'}</small></td>`).join('')}<td><strong>${money(total)}</strong></td></tr>`))+`<p class="muted">Cada venta o recepción se cuenta una sola vez. Vincular su factura cambia de categoría; los cargos de compra que se editen sí actualizan su importe. Compras pendientes: valorización provisional. No incluye presupuestos sin confirmar ni mercadería por recibir.</p><div class="actions"><button onclick="saleDocuments()">Ver ventas y comprobantes</button><button onclick="purchaseDocuments()">Ver recepciones y facturas</button></div></section>`;
 }
-function changeDocumentView(value){if(!['all','invoiced','pending'].includes(value))return;documentView=value;localStorage.setItem('obal-document-view',value);render()}
+function changeDocumentView(value){if(!['all','invoiced','pending'].includes(value))return;documentView=value;localStorage.setItem('obal-document-view',value);
+ const history=page==='sales'&&document.querySelector('#pos-history');
+ if(!history)return render();
+ // Keep the checkout, modal and current input selection intact.
+ applyViewClasses();
+ history.outerHTML=saleHistoryHTML();
+ toast({all:'Central',invoiced:'OBAL',pending:'Facturas 2'}[value]);
+}
 function documentarySummary(){const rows=salesBreakdown().filter(r=>documentView==='all'||r.state===documentView),total=rows.reduce((a,r)=>a+r.total,0);return `<section class="document-summary"><div><b>Ventas confirmadas · ${esc(co())}</b><small>${documentView==='all'?'Central':documentView==='invoiced'?'Vista: OBAL':'Vista: Facturas 2'}. Stock, caja y reposición incluyen todas las ventas confirmadas.</small></div><div class="document-totals">${rows.map(r=>`<span>${r.state==='invoiced'?'Facturadas':'Pendientes de facturar'}<strong>${money(r.total)}</strong><small>${r.count} ventas · efectivo ${money(r.cash)}</small></span>`).join('')}${documentView==='all'?`<span>Total Central<strong>${money(total)}</strong><small>No incluye presupuestos sin confirmar</small></span>`:''}</div><button onclick="saleDocuments()">Ver ventas y comprobantes</button></section>`}
 function saleDocuments(){const rows=companyRecords(db.sales).filter(s=>documentView==='all'||saleDocumentState(s)===documentView);modal('Ventas confirmadas y comprobantes',`<p class="muted">Confirmar una venta registra el cobro y descuenta stock. Vincular su factura solo cambia el estado documental. Facturas de demostración: no hay emisión fiscal ni CAE.</p>`+table(['VENTA / CLIENTE','TOTAL COBRADO','ESTADO','COMPROBANTE',''],rows.map(s=>`<tr><td>${esc(s.id)}<small>${esc(s.client)} · ${esc(s.company)}</small></td><td>${money(s.total)}<small>${esc(s.payment)}</small></td><td><span class="pill ${s.invoiceReference?'green':'yellow'}">${s.invoiceReference?'Facturada · simulada':'Pendiente de facturar'}</span></td><td>${esc(s.invoiceReference||'Sin vincular')}</td><td><button onclick="fiscalForm('${s.id}')">Factura / NC de prueba</button>${!s.invoiceReference?`<button onclick="saleInvoiceForm('${s.id}')">Vincular factura</button>`:'Vinculada'}</td></tr>`))) }
 function saleInvoiceForm(id){const s=db.sales.find(s=>s.id===id);if(!s||s.invoiceReference)return toast('La venta ya tiene factura vinculada');if(co()==='Todas'||co()!==s.company)return toast('Seleccioná la empresa de la venta');modal('Vincular factura · '+esc(id),`<div class="notice">${esc(s.client)} · ${money(s.total)}. La mercadería y el cobro ya fueron registrados. Esta acción no modifica stock, caja ni el importe de la venta.</div><form onsubmit="linkSaleInvoice(event,'${s.id}')">${field('Referencia del comprobante simulado',inp('reference','','text','required placeholder="Ej. A-0001-00000015"'))}<div class="form-actions"><button class="primary">Vincular sin repetir movimientos</button></div></form>`)}
@@ -28,7 +35,8 @@ function linkSaleInvoice(e,id){const f=values(e),s=db.sales.find(s=>s.id===id),r
 const checkoutBeforeDocuments=checkout;checkout=function(e){const before=db.sales.length,orderId=activeOrder;checkoutBeforeDocuments(e);if(db.sales.length>before){const s=db.sales[0];s.documentStatus='pending';if(orderId){const o=db.customerOrders.find(o=>o.id===orderId);if(o)o.invoiced=false}save();$('#modal').insertAdjacentHTML('beforeend',`<div class="notice"><b>Venta confirmada pendiente de facturar.</b> Stock y cobro registrados una sola vez.</div><button onclick="saleInvoiceForm('${s.id}')">Vincular factura</button>`);render()}};
 // Every screen shares the same selector and cross-company breakdown. Operational data remains complete.
 for(const [name,view] of Object.entries(views)){views[name]=function(...args){const previous=documentRendering;documentRendering=true;try{return view(...args)}finally{documentRendering=previous;if(user&&['dashboard','finance'].includes(name)){$('#content').insertAdjacentHTML('afterbegin',operationsOverview())}}}}
-const renderBeforeDocuments=render;render=function(){renderBeforeDocuments();document.body.classList.toggle('view-invoiced',!!user&&documentView==='invoiced');document.body.classList.toggle('view-pending',!!user&&documentView==='pending')};
+const renderBeforeDocuments=render;render=function(){renderBeforeDocuments();applyViewClasses()};
+function applyViewClasses(){document.body.classList.toggle('view-invoiced',!!user&&documentView==='invoiced');document.body.classList.toggle('view-pending',!!user&&documentView==='pending')};
 // Counters are display-only; demand and incoming calculations must never lose sales or purchases.
 const demandBeforeDocuments=demandCalc;demandCalc=function(p){const prev=documentRendering;documentRendering=false;try{return demandBeforeDocuments(p)}finally{documentRendering=prev}};
 const cashBeforeDocuments=cashForm;cashForm=function(){const prev=documentRendering;documentRendering=false;try{return cashBeforeDocuments()}finally{documentRendering=prev}};
@@ -38,13 +46,13 @@ const updateOrderBeforeDocuments=updateOrder;updateOrder=function(id,key,value){
 
 // Use physical digit codes so Option shortcuts also work on macOS keyboards.
 function documentViewShortcut(event){
-  if(!user||!event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.repeat)return;
-  const target=event.target;
-  if(target?.closest?.('input, textarea, select, [contenteditable="true"]')||document.querySelector('dialog[open]'))return;
-  if(event.code==='Digit0'){event.preventDefault();toggleSidebar();return;}
+  if(!user||!event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.isComposing)return;
+  const editing=event.target?.closest?.('input, textarea, select, [contenteditable="true"]')||document.querySelector('dialog[open]');
+  if(event.code==='Digit0'&&!editing&&!event.repeat){event.preventDefault();toggleSidebar();return;}
   const next={Digit1:'invoiced',Digit2:'pending',Digit3:'all'}[event.code];
-  if(!next)return;
+  if(!next||editing&&!(page==='sales'&&document.querySelector('#pos-history')))return;
   event.preventDefault();
+  if(event.repeat)return;
   changeDocumentView(next);
 }
 document.addEventListener('keydown',documentViewShortcut);

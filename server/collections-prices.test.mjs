@@ -5,7 +5,7 @@ const tag=randomUUID(),direccion={id:tag,name:'QA dirección',role:'Dirección',
 const run=async(actor,action,args=[])=>command(actor,{requestId:randomUUID(),revision:(await readState()).revision,company:'Obal',action,args});
 const saleId='QA-COB-'+tag.slice(0,8);
 test.before(async()=>{original=await readState();for(const a of [direccion,admin,caja])await pool.query('INSERT INTO obal_members(user_id,role,companies) VALUES($1,$2,$3)',[a.id,a.role,JSON.stringify(a.companies)]);
- const p=structuredClone(original.payload);p.bankAccounts??=[];if(!p.bankAccounts.some(b=>b.id==='QA-BANCOR'))p.bankAccounts.push({id:'QA-BANCOR',company:'Obal',name:'Bancor QA'});
+ const p=structuredClone(original.payload);p.bankAccounts??=[];if(!p.bankAccounts.some(b=>b.id==='QA-BANCOR'))p.bankAccounts.push({id:'QA-BANCOR',company:'Obal',name:'Bancor QA',methods:['QR'],notes:'Privado'});
  p.sales.unshift({id:saleId,company:'Obal',date:new Date().toISOString(),total:10000,collectedNow:10000,cash:0,payment:'QR',userId:caja.id,user:caja.name,items:[]});
  await tx(async c=>{await c.query('SELECT pg_advisory_xact_lock(7311801)');await c.query("UPDATE obal_state SET payload=$1,revision=revision+1 WHERE id='main'",[p])});});
 test('Cobros: destino, importación sin duplicar, permisos y datos ocultos a Caja',async()=>{
@@ -19,7 +19,7 @@ test('Cobros: destino, importación sin duplicar, permisos y datos ocultos a Caj
  const state=await readState();sale=state.payload.sales.find(s=>s.id===saleId);assert.equal(sale.bankMovements.length,2);
  assert.equal(sale.bankMovements.filter(m=>m.type==='credito').reduce((n,m)=>n+m.amount,0)-sale.bankMovements.filter(m=>m.type==='debito').reduce((n,m)=>n+m.amount,0),9819);
  await assert.rejects(run(admin,'saveCollectionDestination',[form({bankId:'QA-BANCOR',reason:'otro'}),saleId]),e=>e.status===409,'con movimientos no cambia la cuenta');
- const directory=projectState(await readState(caja),caja).payload.bankAccounts;assert.ok(directory.some(b=>b.id==='QA-BANCOR'));assert.ok(directory.every(b=>Object.keys(b).every(k=>['id','company','name'].includes(k))));
+ const directory=projectState(await readState(caja),caja).payload.bankAccounts;assert.deepEqual(directory.find(b=>b.id==='QA-BANCOR').methods,['QR']);assert.ok(directory.every(b=>Object.keys(b).every(k=>['id','company','name','methods'].includes(k))));
  const cajaSale=projectState(state,caja).payload.sales.find(s=>s.id===saleId);assert.ok(cajaSale,'Caja ve su venta');assert.equal(cajaSale.bankMovements,undefined);assert.equal(cajaSale.destinationHistory,undefined);
  assert.equal(projectState(await readState(caja),caja).payload.sales.find(s=>s.id===saleId)?.bankMovements,undefined,"lo que sirve /api/state a Caja");
  assert.equal(projectState(state,admin).payload.sales.find(s=>s.id===saleId).bankMovements.length,2);

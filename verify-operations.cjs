@@ -7,6 +7,20 @@ vm.runInContext(`
 render=()=>{};views.sales=()=>{};const ev=f=>({preventDefault(){},target:f});
 function reset(){db=seed();user=profiles.direccion;documentView='invoiced';documentRendering=false;cart=[];saleClient='final';page='sales';activeOrder=null;}
 reset();
+documentView='all';db.company='Todas';assert.equal(guard('pos'),false);
+db.company='Obal';assert.equal(guard('pos'),true);assert.equal(guard(),false);
+page='catalog';assert.equal(guard('pos'),false);page='sales';
+db.bankAccounts.push({id:'qr',company:'Obal',name:'Francés',methods:['QR']},{id:'villa',company:'Villa Allende',name:'Otra',methods:['Tarjeta']});
+openCashSession(ev({terminal:'Caja 1',opening:'0',expectedClose:''}));
+addCart(ev({product:'1',qty:'1'}));
+for(const bankId of ['qr','villa','missing']){
+ checkout(ev({terminal:'Caja 1',payment:'Tarjeta',bankId}));
+ assert.equal(db.sales.length,0);assert.equal(cart.length,1);
+}
+checkout(ev({terminal:'Caja 1',payment:'QR',bankId:'qr'}));
+assert.equal(db.sales[0].bankName,'Francés');assert.equal(db.sales[0].payment,'QR');
+assert.match(collectionRows(db.sales),/Francés/);
+reset();
 openCashSession(ev({terminal:'Caja 1',opening:'100',expectedClose:''}));const session=myCashSession();assert.ok(session);const opening=stock(pby(1));addCart(ev({product:'1',qty:'1000'}));assert.equal(cart.length,1);checkout(ev({terminal:'Caja 1',payment:'Efectivo',cashPart:'0'}));const s=db.sales[0];assert.ok(s);assert.equal(stock(pby(1)),opening-1000);assert.equal(s.cashSessionId,session.id);assert.equal(cashSessionBalance(session),100+s.total);assert.ok(db.alerts.some(x=>x.title.includes('negativo')));
 const moves=db.movements.length,total=s.total;issueDemoInvoice(s.id,'error');assert.ok(!s.invoiceReference);issueDemoInvoice(s.id,'ok');issueDemoInvoice(s.id,'ok');assert.equal(db.movements.length,moves);assert.equal(db.sales.length,1);assert.equal(s.total,total);assert.equal(s.fiscal.attempts.length,2);
 correctPayment(ev({payment:'Tarjeta',cashPart:'0',reason:'Medio incorrecto'}),s.id);assert.equal(cashSessionBalance(session),100);assert.equal(db.movements.length,moves);assert.equal(s.total,total);

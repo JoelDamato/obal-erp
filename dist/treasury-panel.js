@@ -243,12 +243,12 @@ function copyTreasuryMonth(e){const f=values(e);if(!operationalPermission('admin
 const tpTreasuryBase=views.treasury;
 views.treasury=function(){
  if(!tpRole()){tpTab='proveedores';return tpTreasuryBase()}
- if(tpTab!=='panel')tpTreasuryBase();
+ if(tpTab==='cobros')set(collectionSettings());else if(tpTab!=='panel')tpTreasuryBase();
  const content=document.querySelector('#content');if(!content)return;
- const tabs=`<div class="actions tp-tabs" style="margin:0 0 14px;gap:8px"><button class="${tpTab==='panel'?'primary':''}" onclick="tpSetTab('panel')">Panel mensual</button><button class="${tpTab==='proveedores'?'primary':''}" onclick="tpSetTab('proveedores')">Proveedores y cheques</button></div>`;
+ const tabs=`<div class="actions tp-tabs" style="margin:0 0 14px;gap:8px"><button class="${tpTab==='panel'?'primary':''}" onclick="tpSetTab('panel')">Panel mensual</button><button class="${tpTab==='proveedores'?'primary':''}" onclick="tpSetTab('proveedores')">Proveedores y cheques</button><button class="${tpTab==='cobros'?'primary':''}" onclick="tpSetTab('cobros')">Medios de cobro</button></div>`;
  const head=content.querySelector('.heading');
  if(tpTab==='panel'){
   content.innerHTML=heading('ADMINISTRACIÓN','Tesorería','Resumen mensual de caja y bancos, proyectado contra real.','<button class="primary" onclick="tpEntryForm()">Cargar movimiento</button>')+tabs+tpPanel();
- }else if(head)head.insertAdjacentHTML('afterend',tabs);
+ }else if(head)head.insertAdjacentHTML('afterend',tabs);else content.insertAdjacentHTML('afterbegin',tabs);
 };
-function tpSetTab(t){tpTab=t==='panel'?'panel':'proveedores';try{sessionStorage.setItem('obal-treasury-tab',tpTab)}catch{}views.treasury()}
+function tpSetTab(t){tpTab=['panel','cobros'].includes(t)?t:'proveedores';try{sessionStorage.setItem('obal-treasury-tab',tpTab)}catch{}views.treasury()}

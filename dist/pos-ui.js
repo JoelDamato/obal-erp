@@ -186,6 +186,28 @@
   if(tip?.matches('.muted'))tip.textContent='↑ ↓ Elegir producto   ·   Enter Cantidad   ·   Enter Agregar   ·   Esc Limpiar búsqueda';
   const checkoutForm=document.querySelector('form[onsubmit="checkout(event)"]');
   const customer=document.querySelector('#content .pos-customer');
+  if(checkoutForm){
+   const select=checkoutForm.elements.payment;
+   select.name='collectionChoice';
+   select.setAttribute('aria-label','Medio de cobro y cuenta');
+   select.replaceChildren(new Option('Efectivo','Efectivo'));
+   const add=(label,method,bankId='')=>{
+    const option=new Option(label,bankId?bankId+'|'+method:method);
+    option.dataset.bank=bankId;option.dataset.method=method;select.add(option);
+   };
+   for(const bank of companyRecords(db.bankAccounts)){
+    if(bank.company===co())for(const m of bankMethods(bank))add(bank.name+' · '+m,m,bank.id);
+   }
+   for(const m of collectionOptions)add(m+' · Destino pendiente',m);
+   select.insertAdjacentHTML('afterend','<input type="hidden" name="payment"><input type="hidden" name="bankId">');
+   select.onchange=()=>{
+    const option=select.selectedOptions[0];
+    checkoutForm.elements.payment.value=option.dataset.method||'Efectivo';
+    checkoutForm.elements.bankId.value=option.dataset.bank||'';
+    checkoutForm.elements.cashPart.closest('label').style.display=option.dataset.method==='Mixto'?'':'none';
+   };
+   select.onchange();
+  }
   if(checkoutForm&&customer)checkoutForm.prepend(customer);
   if(checkoutForm&&window.OBAL_BOOT?.pv6Panel&&(info?.enabled||co()==='Villa Allende')){
    checkoutForm.querySelector('button.primary').textContent='Confirmar venta';
