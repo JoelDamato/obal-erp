@@ -137,23 +137,6 @@
   };
   on('pv-send',()=>issue('invoice',draft));
   on('pv-credit',()=>issue('credit',inv,document.getElementById('pv-reason').value));
-  docs.forEach((d,i)=>{on('pv-query-'+i,()=>send('query',{jobId:d.id}));on('pv-print-'+i,()=>print(d,info))});
+  docs.forEach((d,i)=>{on('pv-query-'+i,()=>send('query',{jobId:d.id}));on('pv-print-'+i,()=>openTicket({sale:s,info,fiscal:d}))});
  };
- function print(d,info){
-  const win=window.open('','_blank');if(!win)return toast('Permití ventanas emergentes para imprimir.');
-  const a=d.letter==='A',rate=a?1.21:1;
-  win.opener=null;
-  win.document.write(`<!doctype html><html lang="es"><meta charset="utf-8"><title>${esc(d.reference)}</title>
-  <style>body{font:14px Arial;color:#162c3e;margin:3em}header,footer{display:flex;justify-content:space-between;gap:2em}table{border-collapse:collapse;width:100%;margin:25px 0}td,th{padding:9px;text-align:right;border-bottom:1px solid #ddd}th:first-child,td:first-child{text-align:left}footer{margin-top:30px;break-inside:avoid}img{width:38mm;height:38mm}h3{text-align:right}small{font-size:12px}</style>
-  <center>ORIGINAL</center><header><div><h1>${esc(info.name)}</h1>${esc(d.location)}<p>IVA Responsable Inscripto</p>CUIT ${info.cuit} · IIBB ${esc(d.registration)}<p>Inicio de actividades ${esc(d.start.split('-').reverse().join('/'))}</p></div>
-  <div><h2>${d.related?'Nota de crédito':'Factura'} ${d.letter}</h2>Código ${String(d.type).padStart(3,'0')}<h2>${info.label}-${String(d.number).padStart(8,'0')}</h2>Fecha ${fmt(d.date)}</div></header>
-  <hr><p>Receptor · ${esc(d.customer)} ${d.cuit?' · CUIT '+esc(d.cuit):''} · ${esc(d.condition)}</p><p>${esc(d.address)} · Venta de contado en pesos argentinos</p>
-  ${d.related?'<p>Comprobante asociado · '+esc(d.related)+' · '+esc(d.reason)+'</p>':''}
-  <table><thead><tr><th>Producto</th><th>Cantidad</th><th>Precio unitario</th><th>Subtotal</th></tr></thead><tbody>${d.lines.map(l=>`<tr><td>${esc(l.name)}</td><td>${num(l.qty)}</td><td>${money(l.price/rate)}</td><td>${money(l.qty*l.price/rate)}</td></tr>`).join('')}</tbody></table>
-  ${a?'<h3>Neto gravado '+tax(d)[0]+' · IVA 21 % '+tax(d)[1]+'</h3>':'<p>Régimen de Transparencia Fiscal al Consumidor (Ley 27.743)</p>IVA contenido '+tax(d)[1]+' · Otros impuestos nacionales indirectos $0,00'}
-  <h3>Total ${money(d.total/100)}</h3>
-  ${d.condition==='Monotributo'?'<small>El crédito fiscal discriminado en el presente comprobante sólo podrá ser computado a efectos del Régimen de Sostenimiento e Inclusión Fiscal para Pequeños Contribuyentes de la Ley N° 27.618.</small>':''}
-  <footer><img src="${d.qr}" alt="QR ARCA"><div><h3>CAE ${esc(d.cae)}</h3>Vencimiento del CAE ${fmt(d.expires)}</div></footer></html>`);
-  win.document.close();win.document.images[0].decode().then(()=>win.print()).catch(()=>toast('No se pudo cargar el QR.'));
- }
 })();
