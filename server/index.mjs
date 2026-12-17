@@ -16,7 +16,7 @@ import {lookup} from './registry.mjs';
 import {credit,issue,reconcile,listJobs,fiscalCatalog,validCuit} from './fiscal.mjs';
 import {preflight} from './arca.mjs';
 import {authHandler,principal,permit,createInvite} from './auth.mjs';
-import {command,projectState,commandRoles} from './commands.mjs';
+import {command,projectFreshState,commandRoles} from './commands.mjs';
 import {activate,rateLimit,updateMember,recoveryLink,revokeInvite} from './access.mjs';
 import {maintain} from './maintenance.mjs';
 import {cloudBackup} from './cloud-backup.mjs';
@@ -49,7 +49,7 @@ export default async function handler(req,res){let event;const started=performan
   const initial=url.searchParams.get('initial')==='1';
   const [issuers,state]=await Promise.all([
    Promise.all(actor.companies.filter(c=>['Obal','Villa Allende'].includes(c)).map(async c=>[c,{...publicProfile(c),enabled:await fiscalService(c).pv6Enabled()}])).then(Object.fromEntries),
-   initial?maintain().then(()=>readState(actor)).then(state=>projectState(state,actor)):undefined
+   initial?maintain().then(()=>readState(actor)).then(state=>projectFreshState(state,actor)):undefined
   ]);
   return json(res,200,{user:actor,initial:state,commands:Object.keys(commandRoles).filter(k=>commandRoles[k].includes(actor.role)),mode:'development',project:process.env.OBAL_PROJECT,database:'Neon Postgres · São Paulo',fiscal:'simulation',issuers,pv6Enabled:!!issuers.Obal?.enabled,pv6Panel:process.env.VERCEL_ENV==='production',wsfePv6:pvMode()});}
  if(path.startsWith('/api/')){
@@ -57,11 +57,11 @@ export default async function handler(req,res){let event;const started=performan
   const ui=!!actor,ia=safeEqual(req.headers.authorization,'Bearer '+process.env.OBAL_IA_TOKEN);
   if(!ui&&!ia)throw new AppError(401,'AUTH_REQUIRED','Sesión local o token requerido');
   if(!['GET','HEAD'].includes(req.method)&&ui&&req.headers['x-obal-request']!=='1')throw new AppError(403,'CSRF','Solicitud no autorizada');
-  if(path.startsWith('/api/commands/')&&req.method==='GET'&&ui){const id=path.slice('/api/commands/'.length);if(!/^[0-9a-f-]{36}$/i.test(id))throw new AppError(422,'INVALID_ID','Identificador inválido');const receipt=(await pool.query('SELECT result FROM obal_commands WHERE request_id=$1 AND actor_id=$2',[id,actor.id])).rows[0];return json(res,200,receipt?{...receipt.result,confirmed:true,...projectState(await readState(actor),actor)}:{confirmed:false});}
+  if(path.startsWith('/api/commands/')&&req.method==='GET'&&ui){const id=path.slice('/api/commands/'.length);if(!/^[0-9a-f-]{36}$/i.test(id))throw new AppError(422,'INVALID_ID','Identificador inválido');const receipt=(await pool.query('SELECT result FROM obal_commands WHERE request_id=$1 AND actor_id=$2',[id,actor.id])).rows[0];return json(res,200,receipt?{...receipt.result,confirmed:true,...projectFreshState(await readState(actor),actor)}:{confirmed:false});}
   if(path==='/api/cash/suspended'&&req.method==='GET'&&ui)return json(res,200,await suspendedCashSessions(actor,url.searchParams.get('company')));
   if(path==='/api/prices/snapshot'&&req.method==='GET'&&ui){const company=url.searchParams.get('company');if(!['Obal','Villa Allende'].includes(company))throw new AppError(422,'COMPANY_REQUIRED','Elegí una empresa');permit(actor,['Dirección','Compras y stock','Caja'],company);const row=(await pool.query("SELECT revision,payload->'products' AS products FROM obal_state WHERE id='main'")).rows[0];const fields=['code','name','variant','brand','color','unit','pack','pack2','bulk','prices','barcodes'];return json(res,200,{company,revision:row.revision,capturedAt:new Date().toISOString(),products:row.products.map(p=>Object.fromEntries(fields.filter(k=>k in p).map(k=>[k,p[k]])))});}
   if(path==='/api/operations/pending'&&req.method==='POST'&&ui)return json(res,200,await reportPending(actor,await body(req)));
-  if(path==='/api/operations/status'&&req.method==='GET'&&ui)return json(res,200,await operationalStatus(actor));
+  if(path==='/api/operations/status'&&req.method==='GET'&&ui)return json(res,200,await operationalStatus(actor,url.searchParams.get('summary')==='1'));
   if(path==='/api/operations/resolve'&&req.method==='POST'&&ui)return json(res,200,await resolveOperationalEvent(actor,await body(req)));
   if(path==='/api/migration/preview'&&req.method==='POST'&&ui)return json(res,200,await previewMigration(actor,await body(req)));
   if(path==='/api/migration/apply'&&req.method==='POST'&&ui)return json(res,200,await applyMigration(actor,await body(req)));
@@ -75,7 +75,7 @@ export default async function handler(req,res){let event;const started=performan
   if(path==='/api/access/invite'&&req.method==='POST'){permit(actor,['Dirección']);return json(res,201,await createInvite(actor,await body(req)));}
   if(path==='/api/access/users'&&req.method==='GET'){permit(actor,['Dirección']);return json(res,200,{users:(await pool.query('SELECT m.user_id,m.role,m.companies,m.stations,m.active,u.name,u.email FROM obal_members m JOIN "user" u ON u.id=m.user_id ORDER BY u.name')).rows.filter(u=>u.companies.every(c=>actor.companies.includes(c)))});}
   if(path==='/api/health'&&req.method==='GET'){await pool.query('SELECT 1');return json(res,200,{ok:true,project:process.env.OBAL_PROJECT,database:'Neon',environment:'development',fiscal:'simulation',pv6Panel:process.env.VERCEL_ENV==='production',wsfePv6:pvMode()})}
-  if(path==='/api/state'&&ui){if(req.method==='GET'){await maintain();if(url.searchParams.has('since')){const r=(await pool.query("SELECT revision FROM obal_state WHERE id='main'")).rows[0];if(String(r?.revision)===url.searchParams.get('since'))return json(res,200,{revision:r.revision,unchanged:true});}return json(res,200,projectState(await readState(actor),actor));}throw new AppError(405,'SNAPSHOT_DISABLED','El guardado completo fue reemplazado por operaciones transaccionales');}
+  if(path==='/api/state'&&ui){if(req.method==='GET'){await maintain();if(url.searchParams.has('since')){const r=(await pool.query("SELECT revision FROM obal_state WHERE id='main'")).rows[0];if(String(r?.revision)===url.searchParams.get('since'))return json(res,200,{revision:r.revision,unchanged:true});}return json(res,200,projectFreshState(await readState(actor),actor));}throw new AppError(405,'SNAPSHOT_DISABLED','El guardado completo fue reemplazado por operaciones transaccionales');}
   if(path==='/api/fiscal/pv6'&&req.method==='POST'&&ui){
    const b=await body(req);
    permit(actor,['Dirección','Administración','Caja'],b.company);

@@ -10,7 +10,11 @@ import {persistPayload} from './persist.mjs';
 import {validateState} from './store.mjs';
 import {hideTreasury} from './treasury-visibility.mjs';
 export {commandRoles};
-export function projectState(state,actor){if(!state.payload)return state;const p=structuredClone(state.payload);delete p.__history;const scopes=actor.companies;
+export function projectState(state,actor){
+ return projectFreshState(state.payload?{...state,payload:structuredClone(state.payload)}:state,actor);
+}
+// Consumes an exclusively owned, freshly parsed DB result. Never pass shared or command state.
+export function projectFreshState(state,actor){if(!state.payload)return state;const p=state.payload;delete p.__history;const scopes=actor.companies;
  for(const [k,v]of Object.entries(p)){if(Array.isArray(v))p[k]=v.filter(r=>!r?.company||scopes.includes(r.company));else if(v&&typeof v==='object'&&('Obal'in v||'Villa Allende'in v))p[k]=Object.fromEntries(Object.entries(v).filter(([c])=>scopes.includes(c)));}
  for(const product of p.products){for(const key of ['stock','reserved','countControl','countRevision','exampleAttributes','locationStock'])if(product[key]&&typeof product[key]==='object')product[key]=Object.fromEntries(Object.entries(product[key]).filter(([c])=>scopes.includes(c)));}
  if(actor.role==='Depósito'){const empty=Object.fromEntries(Object.entries(p).filter(([,v])=>Array.isArray(v)).map(([k])=>[k,[]]));const keys=['id','pricingVersion','code','name','variant','variant2','unit','supplier','material','category','brand','color','description','stock','reserved','locationStock','minStock','maxStock','countControl','countRevision','exampleAttributes'];return {...state,payload:{...empty,company:scopes.includes(p.company)?p.company:scopes[0],products:p.products.map(row=>Object.fromEntries(keys.filter(k=>k in row).map(k=>[k,row[k]]))),stockObservations:p.stockObservations||[]}};}

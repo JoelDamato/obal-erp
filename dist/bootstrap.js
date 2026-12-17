@@ -16,7 +16,8 @@
   window.OBAL_BOOT={...session,revision:state.revision,payload:state.payload};
   message.textContent='Preparando los paneles…';
   // Download concurrently, execute classic scripts in document order.
-  const scripts=[...document.querySelectorAll('script[data-app-src]')];
+  const scripts=[...document.querySelectorAll('script[data-app-src]')].filter(item=>
+   !item.dataset.roles||item.dataset.roles.split(',').includes(session.user.role));
   await Promise.all(scripts.map(item=>new Promise((ok,bad)=>{
    const s=document.createElement('script');
    s.async=false;s.src=item.dataset.appSrc;s.onload=ok;s.onerror=bad;

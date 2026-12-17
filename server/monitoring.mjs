@@ -18,9 +18,17 @@ export function backupCondition(rows,now=Date.now()){
  if(now-Date.parse(success.at)>30*3600000)return {status:'late',message:'Pasaron más de 30 horas desde el último respaldo verificado.',at:success.at};
  return {status:'ok',message:'Último respaldo verificado.',at:success.at};
 }
-export async function operationalStatus(actor){
+export async function operationalStatus(actor,summary=false){
  permit(actor,['Dirección']);
  await pool.query("UPDATE obal_operational_events e SET resolved_at=now(),resolution='Resultado confirmado en servidor' WHERE kind='client-pending' AND resolved_at IS NULL AND EXISTS (SELECT 1 FROM obal_commands c WHERE c.request_id=e.request_id AND c.actor_id=e.actor_id)");
+ if(summary){
+  // Match the two 100-row limits in the detailed view without reading reports or percentiles.
+  const {rows:[row]}=await pool.query(`SELECT
+   (SELECT count(*)::int FROM (SELECT 1 FROM obal_operational_events WHERE resolved_at IS NULL AND (company IS NULL OR company=ANY($1::text[])) LIMIT 100) e) AS events,
+   (SELECT count(*)::int FROM (SELECT 1 FROM obal_fiscal_jobs WHERE company=ANY($1::text[]) AND status IN ('unknown','processing') LIMIT 100) f) AS fiscal,
+   (SELECT json_agg(m) FROM (SELECT id,at,detail FROM obal_maintenance WHERE id IN ('cloud-backup','cloud-backup-error')) m) AS backups`,[actor.companies]);
+  return {checkedAt:new Date().toISOString(),pending:row.events+row.fiscal,backup:backupCondition(row.backups||[])};
+ }
  const [events,metrics,maintenance,fiscal,migrations]=await Promise.all([
   pool.query('SELECT id,at,kind,company,request_id,code,duration_ms FROM obal_operational_events WHERE resolved_at IS NULL AND (company IS NULL OR company=ANY($1::text[])) ORDER BY at DESC LIMIT 100',[actor.companies]),
   pool.query("SELECT count(*)::int AS operations,round(percentile_cont(.95) WITHIN GROUP (ORDER BY duration_ms))::int AS p95_ms,max(duration_ms) AS max_ms FROM obal_operational_events WHERE at>now()-interval '24 hours' AND kind='command' AND (company IS NULL OR company=ANY($1::text[]))",[actor.companies]),

@@ -28,7 +28,7 @@ for(const page of ['index.html','login.html']){
  for(const [tag,file] of html.matchAll(/(?:src|href)="([\w.-]+\.(?:css|js))\?v=[\d-]+"/g)){
   const url=await version(file);
   html=html.replace(tag,tag.slice(0,tag.indexOf('"')+1)+url+'"');
-  if(html.includes('data-app-src="'+url+'"'))preloads.push('<link rel="preload" href="'+url+'" as="script" fetchpriority="low">');
+  if(html.includes('data-app-src="'+url+'">'))preloads.push('<link rel="preload" href="'+url+'" as="script" fetchpriority="low">');
  }
  await writeFile('public/'+page,html.replace('</head>',preloads.join('')+'</head>'));
 }

@@ -27,7 +27,8 @@ function tpEntries(){return (db.treasuryEntries||[]).filter(x=>x.company===co())
 function tpOpening(month){return (db.treasuryOpenings||[]).find(x=>x.company===co()&&x.month===month)}
 function tpAmount(n){return Math.round(Number(n)*100)/100}
 // Fecha del día en Argentina para un instante ISO (debitedAt se guarda en UTC: un débito a las 22 h no es del día siguiente).
-function tpLocalDate(iso){const d=new Date(iso||'');return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit'}).format(d):null}
+const tpArgentinaDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit'});
+function tpLocalDate(iso){const d=new Date(iso||'');return Number.isFinite(d.getTime())?tpArgentinaDate.format(d):null}
 const TP_OTHER_KEY='OBAL|Sin cuenta';
 // Extraordinarios (aguinaldo, etc.): no se replican al copiar el mes.
 function tpExtraordinary(r){return !!r.extraordinary||/aguinaldo|\bsac\b/i.test(r.concept||'')}
@@ -69,10 +70,17 @@ function tpOpeningBalances(month){
  const first=tpFirstDataMonth(),zero=Object.fromEntries(TP_ACCOUNTS.map(a=>[a.key,0]));
  if(!first||first>=month)return {balances:zero,source:'empty'};
  let m=first<tpShiftMonth(month,-120)?tpShiftMonth(month,-120):first,bal=zero,from='empty';
- for(;m<month;m=tpShiftMonth(m,1)){const o=tpOpening(m);if(o){bal=o.balances;from='saved'}bal=tpClose(m,bal)}
+ // One transient index per calculation. Preserve entries before cheques and round each row.
+ const byMonth=new Map();
+ for(const row of [...tpEntries(),...tpAllChequeRows()]){
+  if(row.state!=='Realizado'||row.month<m||row.month>=month)continue;
+  if(!byMonth.has(row.month))byMonth.set(row.month,[]);
+  byMonth.get(row.month).push(row);
+ }
+ for(;m<month;m=tpShiftMonth(m,1)){const o=tpOpening(m);if(o){bal=o.balances;from='saved'}bal=tpClose(m,bal,byMonth.get(m)||[])}
  return {balances:bal,source:'carried',from};
 }
-function tpClose(month,opening){const out={...opening};for(const r of tpRows(month)){if(r.state!=='Realizado')continue;const k=tpKey(r);out[k]=tpAmount((out[k]||0)+tpCashEffect(r))}return out}
+function tpClose(month,opening,rows=tpRows(month)){const out={...opening};for(const r of rows){if(r.state!=='Realizado')continue;const k=tpKey(r);out[k]=tpAmount((out[k]||0)+tpCashEffect(r))}return out}
 
 function tpSummary(month){
  const opening=tpOpeningBalances(month),rows=tpRows(month).filter(r=>tpUnit==='Todas'||r.unit===tpUnit);
@@ -234,16 +242,13 @@ function copyTreasuryMonth(e){const f=values(e);if(!operationalPermission('admin
 // Vista: pestañas sobre la Tesorería existente (no se duplica la de proveedores y cheques).
 const tpTreasuryBase=views.treasury;
 views.treasury=function(){
- if(!tpRole()){tpTab='proveedores'}
- tpTreasuryBase();
- if(!tpRole())return;
+ if(!tpRole()){tpTab='proveedores';return tpTreasuryBase()}
+ if(tpTab!=='panel')tpTreasuryBase();
  const content=document.querySelector('#content');if(!content)return;
  const tabs=`<div class="actions tp-tabs" style="margin:0 0 14px;gap:8px"><button class="${tpTab==='panel'?'primary':''}" onclick="tpSetTab('panel')">Panel mensual</button><button class="${tpTab==='proveedores'?'primary':''}" onclick="tpSetTab('proveedores')">Proveedores y cheques</button></div>`;
  const head=content.querySelector('.heading');
  if(tpTab==='panel'){
-  const keep=head?head.outerHTML:'';
-  content.innerHTML=keep+tabs+tpPanel();
-  const h=content.querySelector('.heading');if(h){const t=h.querySelector('h1');if(t)t.textContent='Tesorería';const d=h.querySelector('.muted');if(d)d.textContent='Resumen mensual de caja y bancos, proyectado contra real.';const a=h.querySelector('.actions');if(a)a.innerHTML='<button class="primary" onclick="tpEntryForm()">Cargar movimiento</button>'}
+  content.innerHTML=heading('ADMINISTRACIÓN','Tesorería','Resumen mensual de caja y bancos, proyectado contra real.','<button class="primary" onclick="tpEntryForm()">Cargar movimiento</button>')+tabs+tpPanel();
  }else if(head)head.insertAdjacentHTML('afterend',tabs);
 };
 function tpSetTab(t){tpTab=t==='panel'?'panel':'proveedores';try{sessionStorage.setItem('obal-treasury-tab',tpTab)}catch{}views.treasury()}

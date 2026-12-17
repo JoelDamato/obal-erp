@@ -34,7 +34,7 @@
   if(!read)return request(path,method,data);
   const end=start(path.startsWith('/api/fiscal/')?'Consultando facturación…':'Cargando datos…');
   // Coalesce identical in-flight panel reads only. Never cache responses or mutations.
-  const key=method==='GET'&&['/api/operations/status','/api/access/users','/api/access/invites'].includes(path)?path:null;
+  const key=method==='GET'&&['/api/operations/status','/api/operations/status?summary=1','/api/access/users','/api/access/invites'].includes(path)?path:null;
   try{
    if(!key)return await request(path,method,data);
    if(!pending.has(key))pending.set(key,request(path,method,data).finally(()=>pending.delete(key)));

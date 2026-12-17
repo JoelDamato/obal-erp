@@ -21,7 +21,21 @@
  updateOrder=()=>toast('Usá los pasos de preparación, cobro y entrega del pedido');saveReturn=()=>toast('Registrá el caso desde Devoluciones para revisión');issueDemoInvoice=()=>toast('Usá la cola de Facturación y conexión');resetDemo=()=>toast('El reinicio está deshabilitado con datos compartidos');loadExampleOperations=()=>toast('No se recargan ejemplos en la base compartida');loadChequeExamples=()=>toast('No se recargan ejemplos en la base compartida');
  window.retryDatabase=()=>{if(!busy)return sendPending()};window.downloadRecovery=()=>exportData('OBAL-operacion-pendiente',pending||JSON.parse(localStorage.getItem('obal-rejected:'+boot.user.id)||'null'));
  window.addEventListener('beforeunload',e=>{if(busy||pending){e.preventDefault();e.returnValue='Hay una operación pendiente'}});
- setInterval(async()=>{if(busy||pending||document.querySelector('#modal')?.open)return;try{const out=await request('/api/state?since='+revision);if(out.revision>revision){accept(out);if(!document.querySelector('#content input:focus,#content textarea:focus,#content select:focus'))render();notice('')}}catch{}},5000);
+ let refreshing=false;
+ async function refreshState(){
+  if(refreshing||document.hidden||busy||pending||document.querySelector('#modal')?.open)return;
+  refreshing=true;
+  try{
+   const out=await request('/api/state?since='+revision);
+   if(!busy&&!pending&&!document.querySelector('#modal')?.open&&out.revision>revision&&out.revision>=observedRevision){
+    accept(out);
+    if(!document.querySelector('#content input:focus,#content textarea:focus,#content select:focus'))render();
+    notice('');
+   }
+  }catch{}finally{refreshing=false}
+ }
+ setInterval(refreshState,5000);
+ document.addEventListener('visibilitychange',refreshState);
  views.settings=function(){set(heading('EQUIPO','Usuarios y acceso','Cada persona, su cuenta y sus permisos.')+`<section class="card"><h3>${esc(boot.user.name)}</h3><p>${esc(boot.user.role)} · ${boot.user.companies.map(esc).join(' / ')}</p><button onclick="changePasswordForm()">Cambiar mi contraseña</button></section>${boot.user.role==='Dirección'?`<section class="card" style="margin-top:20px"><div class="section-title"><h3>Equipo autorizado</h3><button class="primary" onclick="inviteUserForm()">Crear usuario</button></div><p class="muted">Solo Dirección puede invitar. Cada enlace está vinculado a un email y se utiliza una sola vez. Revisá su vigencia en Enlaces pendientes.</p><div id="access-users" role="status">Cargando usuarios…</div></section>`:''}`);if(boot.user.role==='Dirección')loadAccessUsers()};
  window.loadAccessUsers=async()=>{const container=document.querySelector('#access-users');if(!container)return;try{const out=await request('/api/access/users');if(!container.isConnected)return;container.innerHTML=`<div class="table-wrap"><table><thead><tr><th>Persona</th><th>Rol</th><th>Empresas</th><th>Estado</th></tr></thead><tbody>${out.users.filter(u=>u.active).map(u=>`<tr><td><strong>${esc(u.name)}</strong><small>${esc(u.email)}</small></td><td>${esc(u.role)}</td><td>${u.companies.map(esc).join(' / ')}</td><td>Activo</td></tr>`).join('')}</tbody></table></div>`}catch(e){container.textContent=e.message}};
  window.inviteUserForm=()=>{if(boot.user.role!=='Dirección')return;modal('Crear usuario',`<form onsubmit="inviteAccessUser(event)"><p>Enviá el enlace personalmente. La persona elegirá su contraseña al activar la cuenta.</p><label class="field">Email<input name="email" type="email" required autocomplete="off" placeholder="persona@empresa.com"></label><label class="field" style="margin-top:16px">Rol<select name="role"><option>Caja</option><option>Compras y stock</option><option>Depósito</option><option>Administración</option><option>Coordinación</option><option>Dirección</option></select></label><p>Empresas habilitadas</p>${boot.user.companies.map(c=>`<label class="checkbox"><input type="checkbox" name="companies" value="${esc(c)}">${esc(c)}</label>`).join('')}<p class="muted">Dirección permite administrar accesos y autorizar operaciones.</p><div id="invite-error" role="alert"></div><div class="form-actions"><button type="submit" class="primary">Generar invitación</button></div></form>`)};

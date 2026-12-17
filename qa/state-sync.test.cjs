@@ -12,3 +12,21 @@ test('Compact history acknowledgements preserve unrelated rows, dedupe replay an
  const ctx={revision:10,observedRevision:10,db:{company:'Obal',products:[{id:1,stock:5},{id:2,stock:8}],sales:[{id:'OLD'}],movements:[{reason:'OLD'}]},co:()=> 'Obal',localFields:[],boot:{user:{companies:['Obal'],role:'Caja'}},Map,Set,Array,Object,String};vm.createContext(ctx);vm.runInContext(fn,ctx);
  ctx.out={revision:11,baseRevision:10,partialProducts:true,partialState:true,payload:{company:'Obal',products:[{id:1,stock:4}],sales:[{id:'NEW'}]}};vm.runInContext('accept(out);accept(out)',ctx);assert.equal(ctx.db.products.length,2);assert.equal(ctx.db.sales.length,2);assert.equal(ctx.db.movements.length,1);assert.equal(ctx.revision,10);assert.equal(ctx.observedRevision,11);
 });
+
+test('Polling pauses while hidden, resumes once and never replaces state during a command',async()=>{
+ const src=fs.readFileSync('dist/backend.js','utf8');
+ const fragment=src.slice(src.indexOf(' let refreshing=false;'),src.indexOf(' views.settings='));
+ let tick,visible,resolve,calls=0,updates=0;
+ const ctx={revision:1,observedRevision:1,busy:false,pending:null,
+  request:()=>{calls++;return new Promise(done=>{resolve=done})},
+  document:{hidden:true,querySelector:()=>null,addEventListener:(name,fn)=>{visible=fn}},
+  setInterval:fn=>{tick=fn},accept:()=>{updates++},render(){},notice(){}};
+ vm.runInNewContext(fragment,ctx);
+ for(let i=0;i<12;i++)await tick();
+ assert.equal(calls,0);
+ ctx.document.hidden=false;
+ const first=visible();await tick();assert.equal(calls,1);
+ ctx.busy=true;resolve({revision:2});await first;assert.equal(updates,0);
+ ctx.busy=false;const next=tick();resolve({revision:3});await next;
+ assert.equal(updates,1);
+});
