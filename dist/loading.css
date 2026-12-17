@@ -1,0 +1,15 @@
+#obal-loading,.boot-error{position:fixed;inset:0;z-index:10000;display:grid;place-content:center;text-align:center;background:#f6f7f9;color:#20272b;font:15px Inter,system-ui,sans-serif}
+#obal-loading strong{font:46px Anton,Impact,sans-serif;line-height:1.2}
+#obal-loading small{font:700 10px Inter,system-ui;color:#bd381b;letter-spacing:.17em;margin:5px 0 28px}
+#obal-loading p{font-size:14px;margin:16px 0;color:#51616b}
+.obal-track{display:block;height:4px;overflow:hidden;background:#e3e7eb;border-radius:6px}
+#obal-loading .obal-track{width:224px}
+.obal-track:before{content:"";display:block;width:40%;height:100%;background:#df4925;border-radius:inherit;animation:obal-sweep 1.15s ease-in-out infinite}
+#panel-loading{position:fixed;inset:0 0 auto;z-index:9500;pointer-events:none}
+#panel-loading[hidden]{display:none}
+#panel-loading span{position:absolute;top:12px;left:50%;transform:translateX(-50%);padding:9px 16px;background:#202d36;color:white;border-radius:20px;box-shadow:0 3px 14px #17293622;font:600 13px Inter,system-ui;animation:obal-show .12s .16s both}
+#access-progress{margin-top:12px}
+#access-progress[hidden]{display:none}
+@keyframes obal-sweep{from{transform:translateX(-110%)}to{transform:translateX(260%)}}
+@keyframes obal-show{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.obal-track:before,#panel-loading span{animation:none}.obal-track:before{width:100%}}

@@ -46,8 +46,12 @@ export default async function handler(req,res){let event;const started=performan
  const actor=path.startsWith('/api/')?await principal(req):null;
  if(path==='/api/session'&&req.method==='GET'){
   permit(actor);
-  const issuers=Object.fromEntries(await Promise.all(actor.companies.filter(c=>['Obal','Villa Allende'].includes(c)).map(async c=>[c,{...publicProfile(c),enabled:await fiscalService(c).pv6Enabled()}])));
-  return json(res,200,{user:actor,commands:Object.keys(commandRoles).filter(k=>commandRoles[k].includes(actor.role)),mode:'development',project:process.env.OBAL_PROJECT,database:'Neon Postgres · São Paulo',fiscal:'simulation',issuers,pv6Enabled:!!issuers.Obal?.enabled,pv6Panel:process.env.VERCEL_ENV==='production',wsfePv6:pvMode()});}
+  const initial=url.searchParams.get('initial')==='1';
+  const [issuers,state]=await Promise.all([
+   Promise.all(actor.companies.filter(c=>['Obal','Villa Allende'].includes(c)).map(async c=>[c,{...publicProfile(c),enabled:await fiscalService(c).pv6Enabled()}])).then(Object.fromEntries),
+   initial?maintain().then(()=>readState(actor)).then(state=>projectState(state,actor)):undefined
+  ]);
+  return json(res,200,{user:actor,initial:state,commands:Object.keys(commandRoles).filter(k=>commandRoles[k].includes(actor.role)),mode:'development',project:process.env.OBAL_PROJECT,database:'Neon Postgres · São Paulo',fiscal:'simulation',issuers,pv6Enabled:!!issuers.Obal?.enabled,pv6Panel:process.env.VERCEL_ENV==='production',wsfePv6:pvMode()});}
  if(path.startsWith('/api/')){
   if(actor?.role==='Depósito'&&!['/api/state','/api/stock','/api/commands','/api/operations/pending'].includes(path)&&!path.startsWith('/api/commands/'))throw new AppError(403,'FORBIDDEN','Acceso de depósito: stock y observaciones');
   const ui=!!actor,ia=safeEqual(req.headers.authorization,'Bearer '+process.env.OBAL_IA_TOKEN);
