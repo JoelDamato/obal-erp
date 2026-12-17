@@ -1,4 +1,4 @@
-import {pv6,mode as pvMode} from './pv6.mjs';
+import {pv6,pv6Enabled,mode as pvMode} from './pv6.mjs';
 import {previewMigration,applyMigration} from './migration.mjs';
 import {operationalStatus,resolveOperationalEvent,recordOperation,reportPending} from './monitoring.mjs';
 import {readEvidence} from './attachments.mjs';
@@ -43,7 +43,7 @@ export default async function handler(req,res){let event;const started=performan
  if(path==='/api/access/activate'&&req.method==='POST'){await rateLimit('activate:'+((process.env.VERCEL?req.headers['x-vercel-forwarded-for']:req.socket?.remoteAddress)||'unknown'));return json(res,200,await activate(await body(req)));}
  if(path==='/api/cron/maintenance'&&req.method==='GET'){if(!process.env.CRON_SECRET||!safeEqual(req.headers.authorization,'Bearer '+process.env.CRON_SECRET))throw new AppError(401,'AUTH_REQUIRED','Acceso no autorizado');const maintenance=await maintain({force:true});const backup=process.env.BLOB_STORE_ID?await cloudBackup({oidcToken:process.env.VERCEL?req.headers['x-vercel-oidc-token']:undefined}):{configured:false};return json(res,200,{...maintenance,backup});}
  const actor=path.startsWith('/api/')?await principal(req):null;
- if(path==='/api/session'&&req.method==='GET'){permit(actor);return json(res,200,{user:actor,commands:Object.keys(commandRoles).filter(k=>commandRoles[k].includes(actor.role)),mode:'development',project:process.env.OBAL_PROJECT,database:'Neon Postgres · São Paulo',fiscal:'simulation',pv6Panel:process.env.VERCEL_ENV==='production',wsfePv6:pvMode()});}
+ if(path==='/api/session'&&req.method==='GET'){permit(actor);return json(res,200,{user:actor,commands:Object.keys(commandRoles).filter(k=>commandRoles[k].includes(actor.role)),mode:'development',project:process.env.OBAL_PROJECT,database:'Neon Postgres · São Paulo',fiscal:'simulation',pv6Enabled:actor.companies.includes('Obal')&&await pv6Enabled(),pv6Panel:process.env.VERCEL_ENV==='production',wsfePv6:pvMode()});}
  if(path.startsWith('/api/')){
   if(actor?.role==='Depósito'&&!['/api/state','/api/stock','/api/commands','/api/operations/pending'].includes(path)&&!path.startsWith('/api/commands/'))throw new AppError(403,'FORBIDDEN','Acceso de depósito: stock y observaciones');
   const ui=!!actor,ia=safeEqual(req.headers.authorization,'Bearer '+process.env.OBAL_IA_TOKEN);

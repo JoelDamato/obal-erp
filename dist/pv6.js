@@ -11,7 +11,7 @@
  let busy=false;
  views.sales=function(){
   sales();
-  if(co()!=='Obal')return;
+  if(co()!=='Obal'||!window.OBAL_BOOT.pv6Enabled)return;
   const v=document.querySelector('form[onsubmit="checkout(event)"] [name=voucher]');
   if(!v)return;
   const box=v.closest('label');if(box)box.style.display='none';
@@ -61,6 +61,18 @@
   try{await flushDatabase();result=await api('status',{saleId:id})}catch(e){toast(e.message);return}
   if(co()!=='Obal')return;
   const {docs,draft,problem,enabled}=result;
+  // Only return to the sandbox when there is no live attempt to recover.
+  if(!enabled&&!docs.length&&db.sales.some(s=>s.id===id&&s.company==='Obal'&&!s.invoiceReference)){
+   await oldForm(id);
+   const detail=document.querySelector('#simulation-detail');
+   if(detail&&co()==='Obal'&&currentSimulation?.sale.id===id){
+    const ticket=document.createElement('button');
+    ticket.textContent='Ticket no fiscal';
+    ticket.onclick=()=>printOperationalTicket(id);
+    detail.after(ticket);
+   }
+   return;
+  }
   const inv=docs.find(d=>d.type===1||d.type===6),note=docs.find(d=>d!==inv);
   const canInvoice=enabled&&draft&&(!inv||inv.status==='rejected');
   const canCredit=enabled&&admin&&inv?.status==='authorized'&&(!note||note.status==='rejected');

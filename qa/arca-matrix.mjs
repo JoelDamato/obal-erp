@@ -5,6 +5,8 @@ try{const u=await auth.api.signUpEmail({body:{email,password,name:'QA POS'}});id
 page.setDefaultTimeout(15000);
 page.on('pageerror',e=>console.log(e.message));
 page.on('response',async r=>{if(r.url().includes('/api/fiscal/')||r.status()>=400)console.log(r.url(),r.status(),r.status()>=400?(await r.json()).message:'')});
+const panel=await page.evaluate(()=>Boolean(OBAL_BOOT.pv6Panel));
+if(process.env.VERCEL_ENV==='production')assert.ok(panel);
 const byText=text=>page.getByText(text,{exact:true});
 const detail=page.locator('#simulation-detail');
 const print=async (button,kind)=>{
@@ -27,6 +29,9 @@ for(const [condition,letter,partial] of [['Consumidor final','B',true],['Monotri
  assert.equal(await page.locator('[name=voucher]').inputValue(),'Factura '+letter+' demo');
  await byText('Confirmar venta simulada').click();
  await page.locator('#modal').getByText('Comprobante',{exact:true}).click();
+ await byText('Emitir / reintentar simulación').waitFor();
+ assert.equal(await page.locator('#pv-send').count(),0);
+ if(panel)assert.equal(await byText('Ticket no fiscal').count()>=1,true);
  await byText('Emitir / reintentar simulación').click();
  await byText('Nota de crédito total o parcial').waitFor();
  const snapshot=await page.evaluate(()=>({saleId:currentSimulation.sale.id,r:currentSimulation.receipt}));

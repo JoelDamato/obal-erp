@@ -102,6 +102,9 @@ async function config(db){
  const result=await db.query("SELECT detail FROM obal_access_audit WHERE action='pv6.configuration' ORDER BY id DESC LIMIT 1");
  return result.rows[0]?.detail||null;
 }
+export async function pv6Enabled(){
+ return mode()==='live'&&(await config(pool))?.enabled===true;
+}
 async function configure(b,a){
  if(a.role!=='Dirección'||mode()!=='live')fail('Solo Dirección puede configurar la emisión habilitada.');
  if(b.enabled!==false){
