@@ -40,8 +40,8 @@ confirmTreasuryEntry(ev({real:'150000',realDate:day(N,1),account:'OBAL|Santander
 confirmTreasuryEntry(ev({real:'150000',realDate:day(P,10),account:'OBAL|Santander'}),alquiler.id);
 confirmTreasuryEntry(ev({real:'52000',realDate:day(P,15),account:'DEMO|Efectivo'}),impuesto.id);
 changeTreasuryEntry(ev({reason:'Se pagó con transferencia'}),cheque.id,'annul');assert.equal(cheque.state,'Anulado');
-s=tpSummary(P);assert.equal(s.outProjected,200000);assert.equal(s.today,500000+320000-17520-150000-52000);assert.equal(s.close,s.today);
-assert.equal(s.per['OBAL|Mercado Pago'].inReal,320000);assert.equal(s.per['OBAL|Mercado Pago'].outReal,17520);
+s=tpSummary(P);assert.equal(s.outProjected,200000);assert.equal(s.today,500000-150000-52000,'P9: el cobro en banco no suma hasta que se acredita');assert.equal(s.close,s.today+302480,'lo pendiente de acreditar entra al estimado');
+assert.equal(s.per['OBAL|Mercado Pago'].inReal,0);assert.equal(s.per['OBAL|Mercado Pago'].inPending,302480);assert.equal(s.per['OBAL|Mercado Pago'].outReal,0);
 // Acreditación: al día siguiente, se compara con el neto esperado.
 saveTreasuryAccreditation(ev({amount:'302000',date:day(N,1)}),venta.id);assert.equal(venta.accreditation,undefined,'fecha futura');
 saveTreasuryAccreditation(ev({amount:'302000',date:day(P,5)}),venta.id);assert.equal(venta.accreditation,undefined,'antes del cobro');
@@ -125,8 +125,23 @@ saveTreasuryEntry(ev({requestId:req(),kind:'Egreso',category:'Proveedores',conce
 for(const x of db.treasuryEntries.filter(x=>x.concept!=='Proveedor sin pagar'))confirmTreasuryEntry(ev({real:String(x.projected),realDate:x.date>T?T:x.date,account:'OBAL|Bancor'}),x.id);
 const pmRows=db.treasuryEntries.filter(x=>x.month===pm);tpMonth=M;copyTreasuryMonth(ev({month:M,adjust:'0'}));
 const cp=db.treasuryEntries.filter(x=>x.month===M&&x.origin==='copia');
-assert.deepEqual(cp.map(x=>x.concept),pmRows.filter(x=>x.concept==='Sueldos').length?['Sueldos']:[],'punto 5: sólo se copia lo pagado y no extraordinario');
-assert.ok(!cp.some(x=>/Aguinaldo|Bono|sin pagar/.test(x.concept)));
+assert.deepEqual(cp.map(x=>x.concept).sort(),['Aguinaldo 2° semestre','Bono fin de año','Sueldos'],'P10 de Javier: lo pagado se copia entero, incluso aguinaldo y extraordinarios; lo pendiente no');
+// P10: gasto que se repite sólo en ciertos meses (aguinaldo en 6 y 12): se programa solo en ese mes.
+const nm=Number(N.slice(5,7));saveTreasuryEntry(ev({requestId:req(),kind:'Egreso',category:'Sueldos y cargas sociales',concept:'Aguinaldo programado',date:day(pm,3),projected:'900',account:'OBAL|Bancor',extraordinary:'Sí',repeatMonths:String(nm)+', 99, x'}),'');
+const prog=db.treasuryEntries.find(x=>x.concept==='Aguinaldo programado');assert.deepEqual(prog.repeatMonths,[nm]);
+confirmTreasuryEntry(ev({real:'900',realDate:prog.date>T?T:prog.date,account:'OBAL|Bancor'}),prog.id);
+tpMonth=M;copyTreasuryMonth(ev({month:M,adjust:'0'}));assert.ok(!db.treasuryEntries.some(x=>x.month===M&&x.concept==='Aguinaldo programado'),'fuera de sus meses no se copia');
+tpMonth=N;copyTreasuryMonth(ev({month:N,adjust:'10'}));const pr=db.treasuryEntries.find(x=>x.month===N&&x.concept==='Aguinaldo programado');assert.ok(pr&&pr.projected===990&&pr.state==='Proyectado','en su mes se programa solo, con el ajuste');
+// P1-P5: orden de pago numerada, con proveedor, factura, importe y medio (cheque con número y fecha).
+{db.company='Obal';db.receipts.push({uid:'REC-OP',company:'Obal',order:'OC-OP',invoice:'FA-0001',net:5000,tax:0,freight:0,perceptions:0,discount:0,supplier:'Proveedor Prueba'});const rc=db.receipts.find(x=>x.uid==='REC-OP');{const tot=receiptTotal(rc);savePayment(ev({requestId:req(),receiptId:rc.uid,amount:String(Math.min(1000,tot)),method:'Transferencia',due:opToday(),reference:'TR-1'}));
+ const pays=db.expenses.filter(x=>x.company==='Obal'&&x.orderNo);assert.ok(pays.length>=1&&/^OP-\\d{5}$/.test(pays[0].orderNo),'el pago lleva número de orden');
+ const nums=new Set(pays.map(x=>x.orderNo));assert.equal(nums.size,pays.length,'números de orden únicos');const h=poHtml(pays[0]);assert.ok(h.includes(pays[0].orderNo)&&h.includes('Transferencia')&&h.includes(rc.invoice));assert.ok(poSection().includes('Órdenes de pago'))}}
+// P12: cash flow por semana y por mes (ingresos por cuenta, egresos blanco y negro).
+tpMonth=M;const wk=tpFlowBuckets(M,'semana'),mn=tpFlowBuckets(M,'mes');assert.equal(mn.length,6);assert.ok(wk.length>=4&&wk.length<=6);assert.equal(wk[0].from,M+'-01');
+assert.equal(tpAmount(wk.reduce((n,b)=>n+b.outW+b.outB,0)),tpAmount(mn[0].outW+mn[0].outB),'las semanas suman el mes');
+for(const m of ['ambos','semana','mes']){tpFlowMode=m;const h=tpPanel();assert.ok(h.includes('Cash flow proyectado'));}tpFlowMode='ambos';
+
+assert.ok(!cp.some(x=>/sin pagar/.test(x.concept)),'lo pendiente no se copia');
 // Menores: confirmar no cambia de unidad; deshacer deja la acreditación en el historial.
 fresh();saveTreasuryEntry(ev({requestId:req(),kind:'Egreso',category:'Servicios',concept:'Agua',date:day(P,3),projected:'100',account:'OBAL|Bancor'}),'');
 const w=db.treasuryEntries[0];confirmTreasuryEntry(ev({real:'100',realDate:day(P,3),account:'DEMO|Efectivo'}),w.id);assert.equal(w.state,'Proyectado','un egreso OBAL no se paga desde Caja DEMO');
