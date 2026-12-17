@@ -17,13 +17,20 @@ const cents=v=>Math.round(Number(v)*100);
 const hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
 export const mode=()=>process.env.VERCEL_ENV==='production'&&process.env.OBAL_ARCA_REGISTRY&&['read','live'].includes(process.env.OBAL_WSFE_PV6)?process.env.OBAL_WSFE_PV6:'off';
 const summary=r=>array(r?.Observaciones?.Obs||r?.Errors?.Err).map(o=>String(o.Code)+' '+String(o.Msg)).join(' / ').slice(0,420);
+async function arcaStep(stage,fn){
+ try{return await fn()}catch(e){
+  if(e instanceof AppError)throw e;
+  const reason=String(e.cause?.code||e.code||e.name).replace(/[^a-zA-Z0-9_]/g,'').slice(0,45);
+  throw new AppError(503,stage+'_'+reason,'No se pudo completar la consulta de ARCA ('+stage+'). Revisá el estado antes de continuar.');
+ }
+}
 async function connect(){
  if(mode()==='off')fail('Servicio WSFE de producción pendiente de habilitación.');
- const {token,sign}=await cached(JSON.parse(process.env.OBAL_ARCA_REGISTRY),'wsfe');
+ const {token,sign}=await arcaStep('WSAA',()=>cached(JSON.parse(process.env.OBAL_ARCA_REGISTRY),'wsfe'));
  if(!token||!sign||/[<&]/.test(token+sign))fail('Credencial WSAA inválida.');
  return async (method,xml='')=>{
   if(method==='FECAESolicitar'&&mode()!=='live')fail('Emisión desactivada.');
-  const result=await soap(endpoint,ns+method,`<${method} xmlns="${ns}"><Auth><Token>${token}</Token><Sign>${sign}</Sign><Cuit>${issuer}</Cuit></Auth>${xml}</${method}>`);
+  const result=await arcaStep(method,()=>soap(endpoint,ns+method,`<${method} xmlns="${ns}"><Auth><Token>${token}</Token><Sign>${sign}</Sign><Cuit>${issuer}</Cuit></Auth>${xml}</${method}>`));
   const r=result[method+'Response']?.[method+'Result'];
   if(!r||r.Errors?.Err)fail(summary(r)||'ARCA no devolvió una respuesta válida.');
   return r;
@@ -42,7 +49,8 @@ async function verifyPoint(call){
 }
 export async function checkPoint(){
  const call=await connect(),emission=await verifyPoint(call);
- const types=[1,6,3,8],numbers=await Promise.all(types.map(t=>last(call,t)));
+ const types=[1,6,3,8],numbers=[];
+ for(const t of types)numbers.push(await last(call,t));
  return {point,issuer,emission,last:Object.fromEntries(types.map((t,i)=>[t,numbers[i]])),mode:mode(),checkedAt:new Date().toISOString()};
 }
 export function fromSale(s,products){
