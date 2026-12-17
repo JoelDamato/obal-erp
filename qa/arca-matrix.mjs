@@ -12,7 +12,7 @@ const print=async (button,kind)=>{
  await button.click();
  const popup=await event;
  const text=await popup.locator('body').innerText();
- assert.ok(text.includes('SIN VALIDEZ FISCAL')&&text.includes(kind+' · PV 00003'),text.slice(0,120));
+ assert.ok(text.includes('SIN VALIDEZ FISCAL')&&text.includes(kind+' · PV 00006'),text.slice(0,120));
  await popup.close();
 };
 for(const [condition,letter,partial] of [['Consumidor final','B',true],['Monotributo','A',true],['Responsable inscripto','A',false],['Exento','B',false]]){
@@ -30,7 +30,7 @@ for(const [condition,letter,partial] of [['Consumidor final','B',true],['Monotri
  await byText('Emitir / reintentar simulación').click();
  await byText('Nota de crédito total o parcial').waitFor();
  const snapshot=await page.evaluate(()=>({saleId:currentSimulation.sale.id,r:currentSimulation.receipt}));
- assert.equal(snapshot.r.condition,condition);assert.equal(snapshot.r.pointOfSale,'00003');assert.equal(snapshot.r.validFiscal,false);
+ assert.equal(snapshot.r.condition,condition);assert.equal(snapshot.r.pointOfSale,'00006');assert.equal(snapshot.r.validFiscal,false);
  assert.equal(snapshot.r.letter,letter);
  await print(byText('Reimprimir copia'),'Factura '+letter);
  for(let i=0;i<(partial?2:1);i++){
@@ -44,7 +44,7 @@ for(const [condition,letter,partial] of [['Consumidor final','B',true],['Monotri
  const job=await page.evaluate(async saleId=>(await obalApi('/api/fiscal/document','POST',{company:'Obal',saleId})).job,snapshot.saleId);
  assert.equal(job.response.notes.length,partial?2:1);
  assert.equal(job.response.notes.reduce((sum,n)=>sum+n.cents,0),Math.round(snapshot.r.amount*100));
- assert.ok(job.response.notes.every(n=>n.original===snapshot.r.reference&&n.validFiscal===false&&n.pointOfSale==='00003'));
+ assert.ok(job.response.notes.every(n=>n.original===snapshot.r.reference&&n.validFiscal===false&&n.pointOfSale==='00006'));
  assert.equal(await byText('Nota de crédito total o parcial').count(),0);
  console.log('PASS',condition,letter,'NC',job.response.notes.length,'impresión y saldo 0');
 }

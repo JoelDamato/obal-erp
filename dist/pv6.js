@@ -1,9 +1,9 @@
 /* OBAL only. Checkout records the sale. The fiscal action is always separate. */
 (function(){
- if(!window.OBAL_BOOT?.user?.companies?.includes('Obal')||!window.OBAL_BOOT.pv3Panel)return;
+ if(!window.OBAL_BOOT?.user?.companies?.includes('Obal')||!window.OBAL_BOOT.pv6Panel)return;
  const admin=['Dirección','Administración'].includes(user.role);
  if(!admin&&user.role!=='Caja')return;
- const api=(action,body={})=>obalApi('/api/fiscal/pv3','POST',{company:'Obal',action,...body});
+ const api=(action,body={})=>obalApi('/api/fiscal/pv6','POST',{company:'Obal',action,...body});
  const fmt=d=>d?d.slice(6,8)+'/'+d.slice(4,6)+'/'+d.slice(0,4):'';
  const oldForm=fiscalForm,sales=views.sales;
  const on=(id,fn)=>{const el=document.getElementById(id);if(el)el.onclick=fn};
@@ -20,22 +20,22 @@
   if(hint?.matches('.muted'))hint.textContent='El cobro guarda la venta sin emitir. Para facturar, abrí Comprobante después del cobro y confirmá la emisión en ARCA. IVA 21 %.';
  };
  views.fiscal=async function(){
-  if(co()!=='Obal')return set(heading('FACTURACIÓN','Seleccioná OBAL','El punto 00003 pertenece exclusivamente a OBAL S.R.L.'));
-  set(heading('OBAL S.R.L.','Facturación y conexión','Punto de venta 00003 · Web Services')+'<section id="pv-panel" class="card">Cargando…</section>');
+  if(co()!=='Obal')return set(heading('FACTURACIÓN','Seleccioná OBAL','El punto 00006 pertenece exclusivamente a OBAL S.R.L.'));
+  set(heading('OBAL S.R.L.','Facturación y conexión','Punto de venta 00006 · Web Services')+'<section id="pv-panel" class="card">Cargando…</section>');
   const panel=document.querySelector('#pv-panel');
   try{
    const {config,mode,pending}=await api('settings');
    const enabled=mode==='live'&&config?.enabled;
    panel.innerHTML=`<h3>${enabled?'Emisión real habilitada':'Emisión real bloqueada'}</h3>
    <p>CUIT 30-71520417-3 · Responsable inscripto · IIBB 281657640 · Padre Mariani 191, Villa Allende, Córdoba.</p>
-   <p>El POS conserva el cobro por separado. Antes de solicitar un CAE se consulta el último número del tipo elegido. El otro sistema también debe actualizar su numeración. Si hay dudas, revisá ambos registros antes de continuar.</p>
+   <p>El POS conserva el cobro por separado. Antes de solicitar un CAE se consulta el último número del tipo elegido. El sistema anterior conserva su propia numeración. Verificá que la venta no esté facturada allí.</p>
    <p>${mode==='off'?'Falta autorizar el uso del certificado para WSFE en producción.':mode==='read'?'Solo consultas.':'Facturas A y B comunes por productos al 21 %, sin percepciones ni regímenes especiales. Notas de crédito totales desde el comprobante.'}</p>
    <div class="actions">${admin&&mode!=='off'?'<button id="pv-check">Consultar ARCA sin emitir</button>':''}
    ${enabled&&user.role==='Dirección'?'<button id="pv-stop">Suspender emisión</button>':''}</div>
    <p id="pv-result" role="status"></p>
    ${user.role==='Dirección'&&mode==='live'&&!enabled?`<form id="pv-config"><h3>Habilitación de producción</h3>
    <label>Inicio de actividades según comprobante de OBAL <input type="date" name="start" required></label>
-   <p><label><input type="checkbox" required> Confirmo el domicilio, el régimen común sin leyendas especiales ni percepciones y la coordinación del 00003 con el otro sistema. Autorizo usar el certificado de OBAL para solicitar CAE reales.</label></p>
+   <p><label><input type="checkbox" required> Confirmo el domicilio, el régimen común sin leyendas especiales ni percepciones y el uso exclusivo del 00006 en este ERP. Autorizo usar el certificado de OBAL para solicitar CAE reales.</label></p>
    <button class="primary">Verificar ARCA y habilitar emisión real</button></form>`:''}
    <h3>Buscar una venta</h3><form id="pv-find"><label>Número de venta <input name="sale" required placeholder="V-000123"></label><button>Ver comprobante</button></form><h3>Comprobantes pendientes</h3>${pending.map((j,i)=>`<p>${esc(j.sale)} · Tipo ${esc(j.type)} · N° ${esc(j.number)} · ${j.status==='rejected'?'Rechazado':'Resultado pendiente'} <button id="pv-row-${i}">Revisar</button></p>`).join('')||'Sin solicitudes pendientes.'}`;
    panel.querySelector('#pv-find').onsubmit=e=>{e.preventDefault();const raw=e.target.elements.sale.value.trim().toUpperCase().replace(/^V-/,'');if(!/^\d{1,12}$/.test(raw))return toast('Ingresá el número de venta.');fiscalForm('V-'+raw.padStart(6,'0'))};
@@ -44,14 +44,14 @@
     const output=panel.querySelector('#pv-result');output.textContent='Consultando…';
     try{
      const r=await api(action,body);
-     if(action==='check')output.textContent='ARCA confirmó el 00003. Últimos números autorizados · Factura A '+r.last[1]+' · Factura B '+r.last[6]+' · NC A '+r.last[3]+' · NC B '+r.last[8]+'.';
+     if(action==='check')output.textContent='ARCA confirmó el 00006. Últimos números autorizados · Factura A '+r.last[1]+' · Factura B '+r.last[6]+' · NC A '+r.last[3]+' · NC B '+r.last[8]+'.';
      else await views.fiscal();
     }catch(e){output.textContent=e.message}
    };
    on('pv-check',()=>run('check'));
    on('pv-stop',()=>{if(confirm('¿Suspender nuevos envíos reales? Los envíos en curso pueden completarse.'))run('configure',{enabled:false})});
    const form=panel.querySelector('#pv-config');
-   if(form)form.onsubmit=e=>{e.preventDefault();if(confirm('¿Habilitar facturación real de OBAL en el 00003? Esta acción no emite comprobantes.'))run('configure',{enabled:true,start:form.elements.start.value,confirm:'00003'})};
+   if(form)form.onsubmit=e=>{e.preventDefault();if(confirm('¿Habilitar facturación real de OBAL en el 00006? Esta acción no emite comprobantes.'))run('configure',{enabled:true,start:form.elements.start.value,confirm:'00006'})};
   }catch(e){panel.textContent=e.message}
  };
  fiscalForm=async function(id){
@@ -66,10 +66,10 @@
   const canCredit=enabled&&admin&&inv?.status==='authorized'&&(!note||note.status==='rejected');
   const s=db.sales.find(x=>x.id===id&&x.company==='Obal');
   if(inv?.status==='authorized'&&s){s.invoiceReference=inv.reference;s.documentStatus='invoiced';if(note?.status==='authorized')s.creditReference=note.reference}
-  modal('OBAL · '+esc(id)+' · 00003',`
+  modal('OBAL · '+esc(id)+' · 00006',`
   ${draft?`<h2>Factura ${draft.letter} · ${money(draft.total/100)}</h2><p>${esc(s?.fiscal?.registry?.name||s?.client)} · ${esc(draft.condition)} ${esc(draft.cuit)}</p><p>Neto ${tax(draft)[0]} · IVA 21 % ${tax(draft)[1]}</p>`:''}
   ${problem?'<p>'+esc(problem)+'</p>':''}
-  ${docs.map((d,i)=>`<section class="card"><b>${esc(d.reference||('Tipo '+d.type+' · 00003-'+d.number))}</b> · ${money(d.total/100)}
+  ${docs.map((d,i)=>`<section class="card"><b>${esc(d.reference||('Tipo '+d.type+' · 00006-'+d.number))}</b> · ${money(d.total/100)}
   <p>${d.status==='authorized'?'Autorizado por ARCA · CAE '+esc(d.cae)+' · Vence '+fmt(d.expires):d.status==='rejected'?'Rechazado':'Resultado pendiente. No repitas la venta ni factures por otro sistema.'}</p>
   <p>${esc(d.message)}</p>
   ${d.status==='authorized'?`<button id="pv-print-${i}">Imprimir / PDF</button>`:d.status==='rejected'?'':`<button id="pv-query-${i}">Consultar sin reenviar</button>`}</section>`).join('')}
@@ -95,8 +95,8 @@
   };
   const issue=(action,d,reason='')=>{
    if(action==='credit'&&reason.trim().length<5)return toast('Indicá el motivo de la nota de crédito.');
-   if(!confirm('¿Emitir '+(action==='credit'?'NOTA DE CRÉDITO TOTAL':'FACTURA')+' '+d.letter+' REAL por '+money(d.total/100)+' en ARCA?\nOBAL S.R.L. · 00003 · '+id+'\n'+d.condition+' '+d.cuit+'\nConfirmá que esta operación no se facturó en el otro sistema.'))return;
-   send(action,{confirm:'EMITIR 00003',total:d.total,cuit:d.cuit,condition:d.condition,letter:d.letter,reason,requestId:crypto.randomUUID()});
+   if(!confirm('¿Emitir '+(action==='credit'?'NOTA DE CRÉDITO TOTAL':'FACTURA')+' '+d.letter+' REAL por '+money(d.total/100)+' en ARCA?\nOBAL S.R.L. · 00006 · '+id+'\n'+d.condition+' '+d.cuit+'\nConfirmá que esta operación no se facturó en el otro sistema.'))return;
+   send(action,{confirm:'EMITIR 00006',total:d.total,cuit:d.cuit,condition:d.condition,letter:d.letter,reason,requestId:crypto.randomUUID()});
   };
   on('pv-send',()=>issue('invoice',draft));
   on('pv-credit',()=>issue('credit',inv,document.getElementById('pv-reason').value));
@@ -109,7 +109,7 @@
   win.document.write(`<!doctype html><html lang="es"><meta charset="utf-8"><title>${esc(d.reference)}</title>
   <style>body{font:14px Arial;color:#162c3e;margin:3em}header,footer{display:flex;justify-content:space-between;gap:2em}table{border-collapse:collapse;width:100%;margin:25px 0}td,th{padding:9px;text-align:right;border-bottom:1px solid #ddd}th:first-child,td:first-child{text-align:left}footer{margin-top:30px;break-inside:avoid}img{width:38mm;height:38mm}h3{text-align:right}small{font-size:12px}</style>
   <center>ORIGINAL</center><header><div><h1>OBAL S.R.L.</h1>Padre Mariani 191, Villa Allende, Córdoba<p>IVA Responsable Inscripto</p>CUIT 30-71520417-3 · IIBB 281657640<p>Inicio de actividades ${esc(d.start.split('-').reverse().join('/'))}</p></div>
-  <div><h2>${d.related?'Nota de crédito':'Factura'} ${d.letter}</h2>Código ${String(d.type).padStart(3,'0')}<h2>00003-${String(d.number).padStart(8,'0')}</h2>Fecha ${fmt(d.date)}</div></header>
+  <div><h2>${d.related?'Nota de crédito':'Factura'} ${d.letter}</h2>Código ${String(d.type).padStart(3,'0')}<h2>00006-${String(d.number).padStart(8,'0')}</h2>Fecha ${fmt(d.date)}</div></header>
   <hr><p>Receptor · ${esc(d.customer)} ${d.cuit?' · CUIT '+esc(d.cuit):''} · ${esc(d.condition)}</p><p>${esc(d.address)} · Venta de contado en pesos argentinos</p>
   ${d.related?'<p>Comprobante asociado · '+esc(d.related)+' · '+esc(d.reason)+'</p>':''}
   <table><thead><tr><th>Producto</th><th>Cantidad</th><th>Precio unitario</th><th>Subtotal</th></tr></thead><tbody>${d.lines.map(l=>`<tr><td>${esc(l.name)}</td><td>${num(l.qty)}</td><td>${money(l.price/rate)}</td><td>${money(l.qty*l.price/rate)}</td></tr>`).join('')}</tbody></table>

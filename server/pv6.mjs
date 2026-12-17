@@ -7,15 +7,15 @@ import {cached,soap,lookup} from './registry.mjs';
 import {encodeRequest} from './wsfe-documents.mjs';
 import {validCuit} from './fiscal.mjs';
 
-const issuer='30715204173', point=3, company='Obal';
+const issuer='30715204173', point=6, company='Obal';
 const ns='http://ar.gov.afip.dif.FEV1/';
 const endpoint='https://servicios1.afip.gov.ar/wsfev1/service.asmx';
 const dateAR=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Argentina/Buenos_Aires'}).format().replaceAll('-','');
-const fail=(message,code='PV3_CHECK')=>{throw new AppError(409,code,message)};
+const fail=(message,code='PV6_CHECK')=>{throw new AppError(409,code,message)};
 const array=x=>[x||[]].flat();
 const cents=v=>Math.round(Number(v)*100);
 const hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
-export const mode=()=>process.env.VERCEL_ENV==='production'&&process.env.OBAL_ARCA_REGISTRY&&['read','live'].includes(process.env.OBAL_WSFE_PV3)?process.env.OBAL_WSFE_PV3:'off';
+export const mode=()=>process.env.VERCEL_ENV==='production'&&process.env.OBAL_ARCA_REGISTRY&&['read','live'].includes(process.env.OBAL_WSFE_PV6)?process.env.OBAL_WSFE_PV6:'off';
 const summary=r=>array(r?.Observaciones?.Obs||r?.Errors?.Err).map(o=>String(o.Code)+' '+String(o.Msg)).join(' / ').slice(0,420);
 async function connect(){
  if(mode()==='off')fail('Servicio WSFE de producción pendiente de habilitación.');
@@ -30,14 +30,14 @@ async function connect(){
  };
 }
 async function last(call,type){
- const r=await call('FECompUltimoAutorizado',`<PtoVta>3</PtoVta><CbteTipo>${type}</CbteTipo>`);
- if(+r.PtoVta!==3||+r.CbteTipo!==type||!/^\d{1,8}$/.test(r.CbteNro))fail('No se pudo verificar la numeración del 00003.');
+ const r=await call('FECompUltimoAutorizado',`<PtoVta>${point}</PtoVta><CbteTipo>${type}</CbteTipo>`);
+ if(+r.PtoVta!==point||+r.CbteTipo!==type||!/^\d{1,8}$/.test(r.CbteNro))fail('No se pudo verificar la numeración del 00006.');
  return Number(r.CbteNro);
 }
 async function verifyPoint(call){
  const r=await call('FEParamGetPtosVenta');
- const pv=array(r.ResultGet?.PtoVenta).find(v=>+v.Nro===3);
- if(!pv||pv.Bloqueado!=='N'||(pv.FchBaja&&pv.FchBaja!=='NULL')||!/^CAE(?:$|\s)/.test(pv.EmisionTipo))fail('ARCA no confirmó el 00003 activo y habilitado para CAE.');
+ const pv=array(r.ResultGet?.PtoVenta).find(v=>+v.Nro===point);
+ if(!pv||pv.Bloqueado!=='N'||(pv.FchBaja&&pv.FchBaja!=='NULL')||!/^CAE(?:$|\s)/.test(pv.EmisionTipo))fail('ARCA no confirmó el 00006 activo y habilitado para CAE.');
  return pv.EmisionTipo;
 }
 export async function checkPoint(){
@@ -75,12 +75,12 @@ export function matches(doc,r){
  +r.CbteTipo===doc.type&&+r.PtoVta===point&&+r.CbteDesde===doc.number&&+r.CbteHasta===doc.number&&
  r.CbteFch===doc.date&&+r.DocTipo===(doc.cuit?80:99)&&+r.DocNro===+(doc.cuit||0)&&
  r.MonId==='PES'&&+r.Concepto===1&&cents(r.ImpTotal)===doc.total&&cents(r.ImpNeto)===Math.round(doc.total/1.21)&&
- cents(r.ImpIVA)===doc.total-Math.round(doc.total/1.21)&&(!doc.original||(+r.CbtesAsoc?.CbteAsoc?.Nro===doc.original.number&&+r.CbtesAsoc?.CbteAsoc?.Tipo===doc.original.type&&+r.CbtesAsoc?.CbteAsoc?.PtoVta===3));
+ cents(r.ImpIVA)===doc.total-Math.round(doc.total/1.21)&&(!doc.original||(+r.CbtesAsoc?.CbteAsoc?.Nro===doc.original.number&&+r.CbtesAsoc?.CbteAsoc?.Tipo===doc.original.type&&+r.CbtesAsoc?.CbteAsoc?.PtoVta===point));
 }
-const ref=d=>(d.original?'NC ':'Factura ')+d.letter+' 00003-'+String(d.number).padStart(8,'0');
+const ref=d=>(d.original?'NC ':'Factura ')+d.letter+' 00006-'+String(d.number).padStart(8,'0');
 const iso=s=>s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6);
 export async function qr(d){
- const fields={ver:1,fecha:iso(d.date),cuit:+issuer,ptoVta:3,tipoCmp:d.type,nroCmp:d.number,importe:d.total/100,moneda:'PES',ctz:1,...(d.cuit?{tipoDocRec:80,nroDocRec:+d.cuit}:{}),tipoCodAut:'E',codAut:+d.cae};
+ const fields={ver:1,fecha:iso(d.date),cuit:+issuer,ptoVta:point,tipoCmp:d.type,nroCmp:d.number,importe:d.total/100,moneda:'PES',ctz:1,...(d.cuit?{tipoDocRec:80,nroDocRec:+d.cuit}:{}),tipoCodAut:'E',codAut:+d.cae};
  return QRCode.toDataURL('https://www.arca.gob.ar/fe/qr/?p='+Buffer.from(JSON.stringify(fields)).toString('base64'),{margin:4,width:320});
 }
 
@@ -91,24 +91,26 @@ const guard=(s,a)=>{
 const saleOf=(state,id)=>state.sales.find(s=>s.id===id&&s.company===company);
 const lock=async db=>db.query('SELECT pg_advisory_xact_lock(7311801)');
 async function config(db){
- const result=await db.query("SELECT detail FROM obal_access_audit WHERE action='pv3.configuration' ORDER BY id DESC LIMIT 1");
+ const result=await db.query("SELECT detail FROM obal_access_audit WHERE action='pv6.configuration' ORDER BY id DESC LIMIT 1");
  return result.rows[0]?.detail||null;
 }
 async function configure(b,a){
  if(a.role!=='Dirección'||mode()!=='live')fail('Solo Dirección puede configurar la emisión habilitada.');
  if(b.enabled!==false){
-  if(b.enabled!==true||typeof b.start!=='string'||b.confirm!=='00003'||!/^20\d\d-\d\d-\d\d$/.test(b.start)||!Number.isFinite(Date.parse(b.start))||new Date(b.start).toISOString().slice(0,10)!==b.start||b.start.replaceAll('-','')>dateAR())fail('Verificá el inicio de actividades y la confirmación del punto 00003.');
+  if(b.enabled!==true||typeof b.start!=='string'||b.confirm!=='00006'||!/^20\d\d-\d\d-\d\d$/.test(b.start)||!Number.isFinite(Date.parse(b.start))||new Date(b.start).toISOString().slice(0,10)!==b.start||b.start.replaceAll('-','')>dateAR())fail('Verificá el inicio de actividades y la confirmación del punto 00006.');
   await checkPoint();
  }
  const detail={enabled:b.enabled,start:b.enabled?b.start:null,point,issuer,at:new Date().toISOString()};
  await tx(async db=>{
   await lock(db);
-  await db.query("INSERT INTO obal_access_audit(actor_id,action,detail) VALUES($1,'pv3.configuration',$2)",[a.id,detail]);
+  await db.query("INSERT INTO obal_access_audit(actor_id,action,detail) VALUES($1,'pv6.configuration',$2)",[a.id,detail]);
  });
  return detail;
 }
 async function jobs(db,id){
- return (await db.query("SELECT * FROM obal_fiscal_jobs WHERE company='Obal' AND environment='production' AND sale_id IN ($1,$2)",[id,'NC:'+id])).rows;
+ const records=(await db.query("SELECT * FROM obal_fiscal_jobs WHERE company='Obal' AND environment='production' AND sale_id IN ($1,$2)",[id,'NC:'+id])).rows;
+ if(records.some(j=>j.request.point!==point))fail('La venta tiene solicitudes de otro punto de venta.');
+ return records;
 }
 function expose(job){
  const d=job.request;
@@ -128,7 +130,7 @@ async function status(id,a){
 }
 async function reserve(b,a){
  const credit=b.action==='credit',id=b.saleId;
- if(mode()!=='live'||b.confirm!=='EMITIR 00003'||(credit&&!admin(a)))fail('Emisión no habilitada o sin confirmación.');
+ if(mode()!=='live'||b.confirm!=='EMITIR 00006'||(credit&&!admin(a)))fail('Emisión no habilitada o sin confirmación.');
  if(!(await config(pool))?.enabled)fail('Falta habilitar la emisión en Facturación y conexión.');
  const state=(await readFullState(pool)).payload,s=saleOf(state,id);
  guard(s,a);
@@ -197,7 +199,7 @@ async function finish(doc,result,a){
    }
    await persistPayload(db,{...state.payload,...before},state.payload,state.revision+1);
   }
-  await db.query("INSERT INTO obal_access_audit(actor_id,action,detail) VALUES($1,'pv3.result',$2)",[a.id,{...audit,saleId:key}]);
+  await db.query("INSERT INTO obal_access_audit(actor_id,action,detail) VALUES($1,'pv6.result',$2)",[a.id,{...audit,saleId:key}]);
  });
  return result;
 }
@@ -208,18 +210,18 @@ async function reconcile(b,a){
  const doc=j.request;
  if(Date.now()-Date.parse(doc.at)<30000)fail('Envío reciente. Esperá 30 segundos antes de consultar.');
  const call=await connect();
- const {ResultGet:r}=await call('FECompConsultar',`<FeCompConsReq><CbteTipo>${doc.type}</CbteTipo><CbteNro>${doc.number}</CbteNro><PtoVta>3</PtoVta></FeCompConsReq>`);
+ const {ResultGet:r}=await call('FECompConsultar',`<FeCompConsReq><CbteTipo>${doc.type}</CbteTipo><CbteNro>${doc.number}</CbteNro><PtoVta>${point}</PtoVta></FeCompConsReq>`);
  if(!matches(doc,r))fail('Sin coincidencia segura. No se reenvió ni vinculó la operación. Revisá ambos sistemas.');
  // Another POS could have the same recipient, date and total. Never adopt an ambiguous CAE automatically.
  if(!admin(a)||b.verified!==r.CodAutorizacion)return {review:true,cae:r.CodAutorizacion,reference:ref(doc)};
  return finish(doc,{status:'authorized',cae:r.CodAutorizacion,expires:r.FchVto,message:'Conciliación manual verificada por Administración.'},a);
 }
-export async function pv3(b,a){
+export async function pv6(b,a){
  if(b.company!==company||!a.companies.includes(company))fail('Solo OBAL.');
  if(b.action==='settings'){
   const cfg=await config(pool);
   const pending=admin(a)?(await pool.query("SELECT request->>'saleId' AS sale,status,request->>'number' AS number,request->>'type' AS type FROM obal_fiscal_jobs WHERE environment='production' AND company='Obal' AND status IN ('processing','unknown','rejected') ORDER BY updated_at DESC LIMIT 100")).rows:[];
-  return {config:cfg,mode:mode(),pending};
+  return {point,config:cfg,mode:mode(),pending};
  }
  if(b.action==='configure')return configure(b,a);
  if(b.action==='check'&&admin(a))return checkPoint();
