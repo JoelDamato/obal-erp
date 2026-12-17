@@ -42,3 +42,6 @@ body:has(.pos-search) .content{padding-top:24px}
 #content .pos-search input {height:50px;padding-left:42px;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%23506170' stroke-width='2'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='m13 13 5 5'/%3E%3C/svg%3E") no-repeat 14px center}
 #content:has(.pos-search) form[onsubmit="addCart(event)"] .field{grid-column:1/-1}
 #content:has(.pos-search) form[onsubmit="addCart(event)"] button:disabled{background:#e6ebee!important;color:#55616c!important;border-color:#dce1e6!important;opacity:1}
+.pos-customer{margin-bottom:14px}
+.pos-customer summary{cursor:pointer;font-size:13px;font-weight:600;padding:6px 0}
+.pos-customer details:not([open]){width:fit-content}

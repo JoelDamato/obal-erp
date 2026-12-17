@@ -32,7 +32,7 @@
    return toast('Terminá o vaciá la venta antes de cambiar de sucursal.');
   }
   fiscalDraft={cuit:'',condition:'Consumidor final',type:'Ticket demo',vat:21};
-  saleClient='final';saleProduct=null;saleUnits=1;
+  saleClient='final';saleReference='';saleProduct=null;saleUnits=1;
   switchBranch(value);
  };
  const normalize=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
@@ -77,7 +77,7 @@
   const container=box?field:form;
   const find=box?form.querySelector('[onclick="scanBoxProduct()"]'):form.querySelector('button');
   field.firstChild.textContent='Buscar producto';
-  input.placeholder='Escribí el nombre, la variante o el código';
+  input.placeholder='Escribí el nombre o escaneá el código';
   input.setAttribute('aria-label','Buscar producto');
   input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');
   container.classList.add('pos-search');
@@ -125,6 +125,9 @@
     if(exact.length===1&&exact[0].unit==='kg')return select(exact[0]);
     if(box){scanBoxProduct();if(!input.value)reset();return}
     return scanProduct({preventDefault(){}});
+   }
+   if(!arrow&&/^\d{6,}$/.test(input.value.trim())){
+    input.select();toast('Código no registrado. Revisá el artículo.');return;
    }
    if(items.length)return select(items[index]);
    input.focus();input.select();toast('No se encontró el producto.');
@@ -182,6 +185,8 @@
   const tip=add?.nextElementSibling;
   if(tip?.matches('.muted'))tip.textContent='↑ ↓ Elegir producto   ·   Enter Cantidad   ·   Enter Agregar   ·   Esc Limpiar búsqueda';
   const checkoutForm=document.querySelector('form[onsubmit="checkout(event)"]');
+  const customer=document.querySelector('#content .pos-customer');
+  if(checkoutForm&&customer)checkoutForm.prepend(customer);
   if(checkoutForm&&window.OBAL_BOOT?.pv6Panel&&(info?.enabled||co()==='Villa Allende')){
    checkoutForm.querySelector('button.primary').textContent='Confirmar venta';
    checkoutForm.elements.voucher.closest('label').hidden=true;
