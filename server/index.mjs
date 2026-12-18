@@ -1,3 +1,4 @@
+import {publicList} from './public-list.mjs';
 import {publicProfile} from './issuers.mjs';
 import {pv6,fiscalService,mode as pvMode} from './pv6.mjs';
 import {previewMigration,applyMigration} from './migration.mjs';
@@ -43,6 +44,7 @@ export default async function handler(req,res){let event;const started=performan
  if(path.startsWith('/api/auth/')){req.headers['x-obal-client-ip']=(process.env.VERCEL?req.headers['x-vercel-forwarded-for']:req.socket?.remoteAddress)||'unknown';if(!['/api/auth/sign-in/email','/api/auth/sign-out','/api/auth/get-session','/api/auth/change-password'].includes(path))throw new AppError(403,'DISABLED','Alta pública deshabilitada');return await authHandler(req,res);}
  if(path==='/api/access/activate'&&req.method==='POST'){await rateLimit('activate:'+((process.env.VERCEL?req.headers['x-vercel-forwarded-for']:req.socket?.remoteAddress)||'unknown'));return json(res,200,await activate(await body(req)));}
  if(path==='/api/cron/maintenance'&&req.method==='GET'){if(!process.env.CRON_SECRET||!safeEqual(req.headers.authorization,'Bearer '+process.env.CRON_SECRET))throw new AppError(401,'AUTH_REQUIRED','Acceso no autorizado');const maintenance=await maintain({force:true});const backup=process.env.BLOB_STORE_ID?await cloudBackup({oidcToken:process.env.VERCEL?req.headers['x-vercel-oidc-token']:undefined}):{configured:false};return json(res,200,{...maintenance,backup});}
+ if(req.method==='GET'&&path.startsWith('/api/listas/'))return await publicList(pool,res,path.slice('/api/listas/'.length));
  const actor=path.startsWith('/api/')?await principal(req):null;
  if(path==='/api/session'&&req.method==='GET'){
   permit(actor);

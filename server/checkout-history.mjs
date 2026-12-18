@@ -10,7 +10,7 @@ export function checkoutProjection(){
  'customerOrders',COALESCE((SELECT jsonb_agg(v) FROM jsonb_array_elements(s.payload->'customerOrders') v WHERE v->>'id'=$5 AND v->>'company'=$6),'[]'::jsonb),
  'customerPayments',COALESCE((SELECT jsonb_agg(v) FROM jsonb_array_elements(s.payload->'customerPayments') v WHERE v->>'orderId'=$5 AND v->>'company'=$6),'[]'::jsonb))`;
 }
-export function compactAcknowledgement(payload){return {products:payload.products,sales:payload.sales,customerOrders:payload.customerOrders,customerPayments:payload.customerPayments,alerts:payload.alerts};}
+export function compactAcknowledgement(payload){return {priceLists:payload.priceLists||[],products:payload.products,sales:payload.sales,customerOrders:payload.customerOrders,customerPayments:payload.customerPayments,alerts:payload.alerts};}
 export function historyWriteExpression(changes,args){
  const fields=[];
  for(const [key,rows] of Object.entries(changes)){
