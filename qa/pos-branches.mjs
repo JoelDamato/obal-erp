@@ -37,6 +37,26 @@ assert.match(await p.locator('#pv-panel').innerText(),/Emisión real bloqueada/)
 assert.equal(await p.locator('#pv-config').count(),0);
 await p.evaluate(()=>go('sales'));
 assert.equal(await p.locator('select[name=product]').count(),0);
+// Browser-only barcode fixtures. No catalog writes.
+const ids=await p.evaluate(()=>{
+ db.products=db.products.map((v,i)=>i===0?{...v,barcode:'7798000004554',barcodes:['787654300007']}:i===1?{...v,barcode:'7798111104554'}:v);
+ query='787654300007';const hits=listProducts();query='';
+ return [db.products[0].id,db.products[1].id,hits[0]?.id];
+});
+assert.equal(ids[0],ids[2]);
+await input.fill('04554');
+await input.press('Enter');
+assert.equal(await p.evaluate(()=>cart.length),0);
+assert.equal(await p.evaluate(()=>document.activeElement.name),'barcode');
+await input.press('ArrowDown');await input.press('Enter');
+assert.equal(await p.evaluate(()=>saleProduct),ids[1]);
+for(const digits of ['00007','7654300']){
+ await input.fill(digits);
+ assert.match(await p.locator('#pos-results [role=option]').first().innerText(),/787654300007/);
+ await input.press('Enter');
+ assert.equal(await p.evaluate(()=>saleProduct),ids[0]);
+ assert.equal(await p.evaluate(()=>document.activeElement.name),'qty');
+}
 await input.fill('azul vsaO');
 assert.match(await p.locator('#pos-results [role=option]').first().innerText(),/Vaso/i);
 await input.fill('Váso');

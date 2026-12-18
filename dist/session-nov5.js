@@ -19,7 +19,7 @@ listProducts=function(){
   return db.products.filter(p=>(!priceBrandFilter||String(p.brand||'').trim()===priceBrandFilter)&&terms.every(term=>priceSearchText([p.name,p.variant,p.variant2,p.code,p.barcode,...(p.barcodes||[]),p.description,p.supplier,p.material,p.color,p.category,p.brand].join(' ')).includes(term)));
  }
  if(!query)return db.products.slice();
- const q=query.toLocaleLowerCase('es');return db.products.filter(p=>[p.name,p.variant,p.variant2,p.code,p.supplier,p.material,p.color,p.category,p.brand].join(' ').toLocaleLowerCase('es').includes(q))
+ const q=query.trim().toLocaleLowerCase('es');return db.products.filter(p=>[p.name,p.variant,p.variant2,p.code,p.barcode,...(p.barcodes||[]),p.supplier,p.material,p.color,p.category,p.brand].join(' ').toLocaleLowerCase('es').includes(q))
 };
 // Supplier filter uses the habitual catalogue; a one-off order does not reassign the article.
 replenOptions=function(kind,current){const vals=kind==='supplier'?catalogValues('supplier'):catalogValues('category');return options(vals,current)};

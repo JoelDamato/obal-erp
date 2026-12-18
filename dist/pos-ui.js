@@ -51,11 +51,21 @@
    entries=source.map(p=>{
     const name=normalize(p.name),code=normalize(p.code);
     const text=normalize([name,p.variant,p.brand,code,p.barcode,...(p.barcodes||[])].join(' '));
-    return {p,name,code,text,words:text.split(' ')};
+    return {p,name,code,text,codes:productCodes(p),words:text.split(' ')};
    });
   }
-  const query=term.split(' '),hits=[];
+  const query=term.split(' '),hits=[],numeric=/^\d+$/.test(term);
   for(const row of entries){
+   if(numeric){
+    let score=0;
+    for(const code of row.codes){
+     if(code===term){score=100;break}
+     if(term.length===5&&code.endsWith(term))score=Math.max(score,90);
+     else if(code.startsWith(term))score=Math.max(score,70);
+     else if(code.includes(term))score=Math.max(score,50);
+    }
+    if(score){hits.push({p:row.p,score});continue}
+   }
    let score=row.code===term||row.name===term?100:row.name.startsWith(term)?35:0;
    let valid=true;
    for(const q of query){
@@ -65,7 +75,7 @@
     else if(q.length>=4&&row.words.some(w=>near(q,w)))score-=50;
     else{valid=false;break}
    }
-   if(valid)hits.push({p:row.p,score});
+   if(valid)hits.push({p:row.p,score:numeric?1:score});
   }
   return hits.sort((a,b)=>b.score-a.score).slice(0,30).map(hit=>hit.p);
  }
@@ -77,7 +87,7 @@
   const container=box?field:form;
   const find=box?form.querySelector('[onclick="scanBoxProduct()"]'):form.querySelector('button');
   field.firstChild.textContent='Buscar producto';
-  input.placeholder='Escribí el nombre o escaneá el código';
+  input.placeholder='Nombre, código de barras o últimos 5 dígitos';
   input.setAttribute('aria-label','Buscar producto');
   input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');
   container.classList.add('pos-search');
@@ -114,19 +124,24 @@
    const term=normalize(input.value);
    if(!term)return;
    items=matches(term);index=0;arrow=false;
-   results.innerHTML=items.map((p,i)=>'<div role="option" id="'+results.id+'-'+i+'"><span><b>'+esc(p.name)+'</b><small>'+esc([p.variant,p.code].filter(Boolean).join(' · '))+'</small></span><strong>'+money(automaticPrice(p,1,box?false:clientSelected().resale).unit)+'</strong></div>').join('')||'<small>Sin coincidencias. Probá con otro nombre o código.</small>';
+   results.innerHTML=items.map((p,i)=>'<div role="option" id="'+results.id+'-'+i+'"><span><b>'+esc(p.name)+'</b><small>'+esc([p.variant,p.code,...productCodes(p).filter(c=>c!==String(p.code)&&c.includes(term))].filter(Boolean).join(' · '))+'</small></span><strong>'+money(automaticPrice(p,1,box?false:clientSelected().resale).unit)+'</strong></div>').join('')||'<small>Sin coincidencias. Probá con otro nombre o código.</small>';
    results.hidden=false;input.setAttribute('aria-expanded','true');
    if(items.length)highlight();
   }
   function choose(){
    if(product.value){qty.focus();qty.select();return}
    const exact=barcodeMatches(input.value.trim());
+   const digits=input.value.trim();
+   if(!arrow&&/^\d{5}$/.test(digits)&&items.filter(p=>productCodes(p).some(c=>c.endsWith(digits))).length>1){
+    toast('Hay varios productos con esa terminación. Elegí uno con las flechas o hacé clic.');
+    return;
+   }
    if(!arrow&&exact.length){
     if(exact.length===1&&exact[0].unit==='kg')return select(exact[0]);
     if(box){scanBoxProduct();if(!input.value)reset();return}
     return scanProduct({preventDefault(){}});
    }
-   if(!arrow&&/^\d{6,}$/.test(input.value.trim())){
+   if(!arrow&&/^\d{6,}$/.test(digits)&&!items.some(p=>productCodes(p).some(c=>c.includes(digits)))){
     input.select();toast('Código no registrado. Revisá el artículo.');return;
    }
    if(items.length)return select(items[index]);
