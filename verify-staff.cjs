@@ -26,16 +26,17 @@ saveStaffFile(ev({category:'Inventada',file:{size:10,type:'image/png',dataURL:pn
 saveStaffFile(ev({category:'Otro documento',file:{size:0}}),ana.id);assert.equal(db.staffFiles.length,2);
 saveStaffFile(ev({category:'Otro documento',file:{size:10,type:'image/png',dataURL:png}}),'no-existe');assert.equal(db.staffFiles.length,2);
 // pagos
-saveStaffPayment(ev({concept:'Sueldo liquidado',period:'2026-12',paidOn:'2026-12-18',amount:'850000',method:'Transferencia',reference:'T-1',file:{size:10,type:'application/pdf',dataURL:pdf}}),ana.id);
+saveStaffPayment(ev({concept:'Sueldo liquidado',period:'2026-12',paidOn:'2026-12-18',amount:'850000',method:'Transferencia',account:'OBAL|Bancor',reference:'T-1',file:{size:10,type:'application/pdf',dataURL:pdf}}),ana.id);
 assert.equal(db.staffPayments.length,1);assert.equal(db.staffPayments[0].amount,850000);assert.equal(db.staffFiles.length,3);assert.equal(db.staffFiles[0].paymentId,db.staffPayments[0].id);
-saveStaffPayment(ev({concept:'Sueldo liquidado',period:'2026-12',paidOn:'2026-12-18',amount:'1',reference:'T-1'}),ana.id);assert.equal(db.staffPayments.length,1);
-saveStaffPayment(ev({concept:'Sueldo liquidado',period:'2026-12',paidOn:'2026-12-18',amount:'-5',reference:'T-2'}),ana.id);assert.equal(db.staffPayments.length,1);
-saveStaffPayment(ev({concept:'Aguinaldo',period:'2026-12',paidOn:'2026-12-18',amount:'100',reference:'T-3'}),'nadie');assert.equal(db.staffPayments.length,1);
+assert.equal(db.treasuryEntries.length,1);assert.deepEqual([db.treasuryEntries[0].kind,db.treasuryEntries[0].state,db.treasuryEntries[0].real,db.treasuryEntries[0].account,db.treasuryEntries[0].staffPaymentId],['Egreso','Realizado',850000,'Bancor',db.staffPayments[0].id]);assert(!/Ana/.test(db.treasuryEntries[0].concept),'sin nombre en Tesorería');
+saveStaffPayment(ev({concept:'Sueldo liquidado',period:'2026-12',paidOn:'2026-12-18',amount:'1',account:'OBAL|Efectivo',reference:'T-1'}),ana.id);assert.equal(db.staffPayments.length,1);
+saveStaffPayment(ev({concept:'Sueldo liquidado',period:'2026-12',paidOn:'2026-12-18',amount:'-5',account:'OBAL|Efectivo',reference:'T-2'}),ana.id);assert.equal(db.staffPayments.length,1);
+saveStaffPayment(ev({concept:'Aguinaldo',period:'2026-12',paidOn:'2026-12-18',amount:'100',account:'OBAL|Efectivo',reference:'T-3'}),'nadie');assert.equal(db.staffPayments.length,1);
 // aislamiento entre empresas (Obal / Villa Allende)
 db.company='Villa Allende';saveStaff(ev({name:'Beto',position:'Vendedor',start:'2026-02-01'}));assert.equal(db.staff.length,2);
 assert.equal(staffFilesOf(db.staff[1].id).length,0);saveStaffFile(ev({category:'DNI (frente y dorso)',file:{size:10,type:'image/png',dataURL:png}}),ana.id);assert.equal(db.staffFiles.length,3,'no se puede subir a persona de otra empresa');
-saveStaffPayment(ev({concept:'Aguinaldo',period:'2026-12',paidOn:'2026-12-18',amount:'100',reference:'T-9'}),ana.id);assert.equal(db.staffPayments.length,1);
-saveStaffPayment(ev({concept:'Sueldo liquidado',period:'2026-12',paidOn:'2026-12-18',amount:'300',reference:'T-1'}),db.staff[1].id);assert.equal(db.staffPayments.length,2,'la misma referencia sirve en otra empresa');
+saveStaffPayment(ev({concept:'Aguinaldo',period:'2026-12',paidOn:'2026-12-18',amount:'100',account:'OBAL|Efectivo',reference:'T-9'}),ana.id);assert.equal(db.staffPayments.length,1);
+saveStaffPayment(ev({concept:'Sueldo liquidado',period:'2026-12',paidOn:'2026-12-18',amount:'300',account:'DEMO|Efectivo',reference:'T-1'}),db.staff[1].id);assert.equal(db.staffPayments.length,2,'la misma referencia sirve en otra empresa');assert.equal(db.treasuryEntries[1].unit,'DEMO');
 // sólo Dirección
 db.company='Obal';user=profiles.admin||profiles.administracion||{...profiles.direccion,role:'Administración'};
 const n=db.staff.length;saveStaff(ev({name:'Intruso',position:'x',start:'2026-01-01'}));assert.equal(db.staff.length,n);const fid=db.staffFiles[0].id;deleteStaffFile(fid);assert.equal(db.staffFiles.length,3);

@@ -32,7 +32,7 @@ try{
  await page.getByRole('button',{name:'Agregar persona'}).click();
  const set=async(n,v)=>page.locator('#modal [name="'+n+'"]').fill(v);
  for(const [n,v] of Object.entries({name:'Lucía Gómez',document:'33444555',cuil:'27-33444555-6',birth:'1992-03-14',address:'Av. Goycoechea 2010, Villa Allende',contact:'351 555 0101',email:'lucia@example.com',emergencyName:'Marta Gómez',emergencyPhone:'351 555 0202',healthInsurance:'OSDE 210',bank:'Alias lucia.gomez.mp',start:'2026-03-02',position:'Vendedora',area:'Salón',schedule:'Lun a Sáb 8 a 14',salary:'950000'}))await set(n,v);
- await page.selectOption('#modal [name="civil"]','Soltero/a');await page.selectOption('#modal [name="contract"]','Relación de dependencia');
+ await page.locator('#modal [name="initialAgreement"]').fill('Sueldo básico de convenio, jornada completa, prueba de 3 meses.');await page.selectOption('#modal [name="civil"]','Soltero/a');await page.selectOption('#modal [name="contract"]','Relación de dependencia');
  await page.screenshot({path:shots+'/02-ficha-formulario.png'});
  await page.locator('#modal button.primary').click();await page.waitForFunction(()=>db.staff.length===1);
  await page.getByRole('button',{name:'Abrir ficha'}).click();await page.waitForSelector('text=Carpeta de archivos');
@@ -47,10 +47,11 @@ try{
  await page.getByRole('button',{name:'Subir archivo'}).click();await page.selectOption('#modal [name="category"]','Sanción o llamado de atención');await page.setInputFiles('#modal [name="file"]','/tmp/obal-qa/sancion.pdf');await page.locator('#modal [name="note"]').fill('Llegada tarde 10/12');await page.locator('#modal button.primary').click();await page.waitForFunction(()=>db.staffFiles.length===2);
  // pago con recibo
  await page.getByRole('button',{name:'Registrar pago'}).click();
- await page.selectOption('#modal [name="concept"]','Sueldo liquidado');await page.locator('#modal [name="amount"]').fill('912500');await page.locator('#modal [name="reference"]').fill('TRF-0001');await page.setInputFiles('#modal [name="file"]','/tmp/obal-qa/dni-frente.jpg');
+ await page.selectOption('#modal [name="concept"]','Sueldo liquidado');await page.locator('#modal [name="amount"]').fill('912500');await page.locator('#modal [name="reference"]').fill('TRF-0001');await page.selectOption('#modal [name="account"]','OBAL|Bancor');await page.setInputFiles('#modal [name="file"]','/tmp/obal-qa/dni-frente.jpg');
  await page.screenshot({path:shots+'/04-registrar-pago.png'});
  await page.locator('#modal button.primary').click();await page.waitForFunction(()=>db.staffPayments.length===1);
- await page.waitForSelector('text=Total registrado');await page.screenshot({path:shots+'/05-ficha-completa.png',fullPage:true});
+ await page.waitForSelector('text=Total registrado');assert.equal(state.treasuryEntries.length,1);assert.deepEqual([state.treasuryEntries[0].kind,state.treasuryEntries[0].state,state.treasuryEntries[0].real,state.treasuryEntries[0].account],['Egreso','Realizado',912500,'Bancor']);assert.equal(await page.locator('text=Sin informar').count()>=0,true);
+ await page.evaluate(()=>{staffSel=null;tpMonth=opToday().slice(0,7);go('treasury')});await page.waitForTimeout(800);await page.screenshot({path:shots+'/05b-tesoreria.png',fullPage:true});await page.evaluate(()=>{go('staff');staffSel=db.staff[0].id;render()});await page.waitForSelector('text=Total registrado');await page.screenshot({path:shots+'/05-ficha-completa.png',fullPage:true});
  assert.equal(state.staffFiles.length,3);assert.ok(state.staffFiles.every(f=>f.photo.startsWith('/api/attachments/')),'archivos separados de la ficha');
  // el enlace abre el archivo guardado
  const href=await page.locator('a:has-text("Abrir foto")').first().getAttribute('href');const r=await page.request.get(base+href);assert.equal(r.status(),200);

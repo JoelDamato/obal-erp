@@ -12,7 +12,7 @@ test('RRHH: ficha, archivo, pago y permisos en el servidor',async()=>{
  let s=(await execute(structuredClone(base),dir,{action:'saveStaff',company:'Obal',args:[form({name:'Ana',position:'Caja',start:'2026-01-05',document:'30111222',cuil:'27-30111222-4',status:'Activo'}),'']})).payload;
  const id=s.staff[0].id;assert.equal(s.staff[0].cuil,'27-30111222-4');
  s=(await execute(s,dir,{action:'saveStaffFile',company:'Obal',args:[form({category:'DNI (frente y dorso)',file:{size:10,type:'image/png',dataURL:png}}),id]})).payload;assert.equal(s.staffFiles.length,1);
- s=(await execute(s,dir,{action:'saveStaffPayment',company:'Obal',args:[form({concept:'Sueldo liquidado',period:'2026-12',paidOn:'2026-12-18',amount:'1000',method:'Efectivo',reference:'R-1'}),id]})).payload;assert.equal(s.staffPayments.length,1);
+ s=(await execute(s,dir,{action:'saveStaffPayment',company:'Obal',args:[form({concept:'Sueldo liquidado',period:'2026-12',paidOn:'2026-12-18',amount:'1000',method:'Efectivo',account:'OBAL|Efectivo',reference:'R-1'}),id]})).payload;assert.equal(s.staffPayments.length,1);assert.equal(s.treasuryEntries.at(-1).state,'Realizado');
  await assert.rejects(execute(s,dir,{action:'saveStaffPayment',company:'Obal',args:[form({concept:'Sueldo liquidado',period:'2026-12',paidOn:'2026-12-18',amount:'1000',reference:'R-1'}),id]})); // referencia repetida: sin cambios
  // el adjunto se separa del estado y queda un enlace
  const saved=[];const client={query:async(q,p)=>{saved.push(p);return {rows:[{id:'11111111-1111-4111-8111-111111111111'}]}}};
