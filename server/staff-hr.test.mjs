@@ -13,7 +13,14 @@ test('RRHH: ficha, archivo, pago y permisos en el servidor',async()=>{
  const id=s.staff[0].id;assert.equal(s.staff[0].cuil,'27-30111222-4');
  s=(await execute(s,dir,{action:'saveStaffFile',company:'Obal',args:[form({category:'DNI (frente y dorso)',file:{size:10,type:'image/png',dataURL:png}}),id]})).payload;assert.equal(s.staffFiles.length,1);
  s=(await execute(s,dir,{action:'saveStaffPayment',company:'Obal',args:[form({concept:'Sueldo liquidado',period:'2026-12',paidOn:'2026-12-18',amount:'1000',method:'Efectivo',account:'OBAL|Efectivo',reference:'R-1'}),id]})).payload;assert.equal(s.staffPayments.length,1);assert.equal(s.treasuryEntries.at(-1).state,'Realizado');
- await assert.rejects(execute(s,dir,{action:'saveStaffPayment',company:'Obal',args:[form({concept:'Sueldo liquidado',period:'2026-12',paidOn:'2026-12-18',amount:'1000',reference:'R-1'}),id]})); // referencia repetida: sin cambios
+ await assert.rejects(execute(s,dir,{action:'saveStaffPayment',company:'Obal',args:[form({concept:'Sueldo liquidado',period:'2026-12',paidOn:'2026-12-18',amount:'1000',reference:'R-1'}),id]}));
+ // Liquidación con conceptos: 1000+200+100-300 adelantos = 1000 neto; 600 banco, 100 efectivo Obal, 300 efectivo Demo.
+ const liq=o=>form({concept:'Sueldo liquidado',period:'2026-12',paidOn:'2026-12-18',reference:'L-1',c_base:'1000',c_presentismo:'200',c_voucher:'100',c_adelantos:'300',bankAccount:'OBAL|Bancor',r_banco:'600',r_efectivo:'100',r_otra:'300',...o});
+ await assert.rejects(execute(s,dir,{action:'saveStaffPayment',company:'Obal',args:[liq({r_otra:'200'}),id]})); // no suma el neto
+ const n0=s.treasuryEntries.length;
+ s=(await execute(s,dir,{action:'saveStaffPayment',company:'Obal',args:[liq({}),id]})).payload;
+ const lp=s.staffPayments.at(-1);assert.equal(lp.amount,1000);assert.equal(lp.liquidation.net,1000);assert.equal(s.treasuryEntries.length-n0,3);
+ assert.deepEqual(s.treasuryEntries.slice(n0).map(x=>[x.company,x.account,x.real]),[['Obal','Bancor',600],['Obal','Efectivo',100],['Villa Allende','Efectivo',300]]); // referencia repetida: sin cambios
  // el adjunto se separa del estado y queda un enlace
  const saved=[];const client={query:async(q,p)=>{saved.push(p);return {rows:[{id:'11111111-1111-4111-8111-111111111111'}]}}};
  await detachEvidence(client,s);assert.match(s.staffFiles[0].photo,/^\/api\/attachments\//);assert.equal(saved.length,1);

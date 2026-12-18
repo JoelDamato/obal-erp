@@ -6,6 +6,7 @@ const STAFF_CONTRACTS=['Relación de dependencia','Monotributo','Eventual / por 
 const STAFF_CIVIL=['','Soltero/a','Casado/a','Unión convivencial','Divorciado/a','Viudo/a'];
 const STAFF_FILE_CATEGORIES=['DNI (frente y dorso)','Contrato / alta laboral','Sanción o llamado de atención','Apto médico / certificado','Recibo de sueldo','Constancia de CUIL / AFIP','CV / estudios','Otro documento'];
 const STAFF_CONCEPTS=['Sueldo liquidado','Aguinaldo','Vacaciones','Bono / premio','Adelanto','Otro concepto'];
+const STAFF_LIQ=[['c_base','Sueldo base actualizado'],['c_presentismo','Presentismo'],['c_puesto','Puesto / bono'],['c_voucher','Voucher'],['c_comision','Comisión'],['c_premio','Premio laboral'],['c_obj1','Objetivo 1'],['c_obj2','Objetivo 2'],['c_feriados','Feriados']];
 const STAFF_METHODS=['Transferencia','Efectivo','Cheque','Otro'];
 const STAFF_TEXT={name:100,document:30,cuil:20,address:200,contact:150,email:120,emergencyName:100,emergencyPhone:60,healthInsurance:100,bank:150,area:80,schedule:150,position:100,notes:1000,initialAgreement:1000,endReason:300};
 const STAFF_ACCOUNTS={'Obal':[['OBAL|Efectivo','Caja OBAL','OBAL','Efectivo'],['OBAL|Bancor','Bancor','OBAL','Bancor'],['OBAL|Santander','Santander','OBAL','Santander'],['OBAL|Supervielle','Supervielle','OBAL','Supervielle'],['OBAL|Mercado Pago','Mercado Pago','OBAL','Mercado Pago']],'Villa Allende':[['DEMO|Efectivo','Caja DEMO','DEMO','Efectivo']]};
@@ -42,20 +43,44 @@ function deleteStaffFile(id){
  const i=db.staffFiles.findIndex(x=>x.id===id&&x.company===co());if(i<0)return toast('Archivo no disponible');
  const x=db.staffFiles[i],p=db.staff.find(s=>s.id===x.staffId);db.staffFiles.splice(i,1);log('Archivo de personal quitado',(p?.name||'')+' · '+x.category);finish('Archivo quitado');
 }
+function staffLiquidation(f){
+ const num=k=>{const v=String(f[k]??'').trim();if(v==='')return 0;const n=+v;if(!Number.isFinite(n)||n<0||n>1e12)throw Error('Revisá los importes');return amount2(n)};
+ const items=STAFF_LIQ.map(([k,l])=>({concept:l,amount:num(k)})).filter(x=>x.amount>0),adv=num('c_adelantos');
+ if(!items.length&&!adv)return null;
+ const gross=amount2(items.reduce((a,x)=>a+x.amount,0));if(adv>gross)throw Error('Los adelantos superan el subtotal');
+ return {items,advances:adv,gross,net:amount2(gross-adv)};
+}
 function saveStaffPayment(e,id){
  const f=values(e);if(user.role!=='Dirección'||!guard())return;
  const p=db.staff.find(x=>x.id===id&&x.company===co());
- if(!p||!Number.isFinite(+f.amount)||+f.amount<=0||+f.amount>1e12||!String(f.reference||'').trim()||!/^\d{4}-\d{2}$/.test(f.period||'')||!STAFF_CONCEPTS.includes(f.concept)||!STAFF_METHODS.includes(f.method||'Transferencia')||!staffDate(f.paidOn)||String(f.reference).length>100||String(f.note||'').length>300)return toast('Revisá datos');
+ let liq;try{liq=staffLiquidation(f)}catch(err){return toast(err.message)}
+ const total=liq?liq.net:+f.amount;
+ if(!p||!Number.isFinite(total)||total<=0||total>1e12||!String(f.reference||'').trim()||!/^\d{4}-\d{2}$/.test(f.period||'')||!STAFF_CONCEPTS.includes(f.concept)||!STAFF_METHODS.includes(f.method||'Transferencia')||!staffDate(f.paidOn)||String(f.reference).length>100||String(f.note||'').length>300)return toast('Revisá datos');
  if(db.staffPayments.some(x=>x.company===co()&&x.reference===String(f.reference).trim()))return toast('Pago ya registrado');
- const acc=(STAFF_ACCOUNTS[co()]||[]).find(a=>a[0]===f.account);if(!acc)return toast('Elegí de qué cuenta salió el pago');
  if(f.paidOn>opToday())return toast('La fecha de pago no puede ser futura');
+ const own=STAFF_ACCOUNTS[co()]||[],otherCo=co()==='Obal'?'Villa Allende':'Obal',other=(STAFF_ACCOUNTS[otherCo]||[]).find(a=>/Efectivo$/.test(a[0]));
+ let parts;
+ if(liq){
+  // Reparto: banco/efectivo de esta empresa y, si corresponde, efectivo que pone la otra empresa. Debe sumar el neto.
+  const m=k=>{const v=String(f[k]??'').trim();if(v==='')return 0;const n=+v;return Number.isFinite(n)&&n>=0&&n<=1e12?amount2(n):NaN};
+  const bank=own.find(a=>a[0]===f.bankAccount),cash=own.find(a=>/Efectivo$/.test(a[0]));
+  const rows=[[bank,m('r_banco'),'Transferencia',co()],[cash,m('r_efectivo'),'Efectivo',co()],[other,m('r_otra'),'Efectivo',otherCo]];
+  if(rows.some(r=>Number.isNaN(r[1])))return toast('Revisá el reparto');
+  if(rows[0][1]>0&&!bank)return toast('Elegí el banco del que salió la parte por transferencia');
+  parts=rows.filter(r=>r[1]>0).map(r=>({company:r[3],account:r[0][1],unit:r[0][2],ledger:r[0][3],method:r[2],amount:r[1]}));
+  if(amount2(parts.reduce((a,x)=>a+x.amount,0))!==liq.net)return toast('El reparto (banco, efectivo, otra empresa) tiene que sumar el total a pagar: '+liq.net);
+ }else{
+  const acc=own.find(a=>a[0]===f.account);if(!acc)return toast('Elegí de qué cuenta salió el pago');
+  parts=[{company:co(),account:acc[1],unit:acc[2],ledger:acc[3],method:f.method||'Transferencia',amount:amount2(total)}];
+ }
  let file;try{file=staffCheckFile(f.file)}catch(err){return toast(err.message)}
- const pay={id:opId('SUELDO'),company:co(),staffId:id,concept:f.concept,period:f.period,amount:+f.amount,method:f.method||'Transferencia',paidOn:f.paidOn,reference:String(f.reference).trim(),note:(f.note||'').trim(),at:opNow(),by:user.name};
- pay.account=acc[1];
+ const pay={id:opId('SUELDO'),company:co(),staffId:id,concept:f.concept,period:f.period,amount:amount2(total),method:liq?(parts.length>1?'Mixto':parts[0].method):(f.method||'Transferencia'),paidOn:f.paidOn,reference:String(f.reference).trim(),note:(f.note||'').trim(),at:opNow(),by:user.name,parts:parts.map(x=>({company:x.company,account:x.account,method:x.method,amount:x.amount}))};
+ pay.account=parts.map(x=>x.account).join(' + ');
+ if(liq)pay.liquidation=liq;
  db.staffPayments.push(pay);
- // Se carga una sola vez: el mismo pago queda como egreso realizado en Tesorería (rubro Sueldos), enlazado a la ficha.
+ // Se carga una sola vez: cada parte del pago queda como egreso realizado en Tesorería de la empresa que lo pagó (rubro Sueldos), enlazado a la ficha.
  db.treasuryEntries=db.treasuryEntries||[];
- db.treasuryEntries.push({id:opId('TES'),requestId:'RRHH-'+pay.id,company:co(),kind:'Egreso',category:'Sueldos y cargas sociales',concept:'Personal · '+f.concept+' · '+f.period,date:f.paidOn,month:f.paidOn.slice(0,7),unit:acc[2],account:acc[3],projected:amount2(pay.amount),real:amount2(pay.amount),realDate:f.paidOn,state:'Realizado',opMonth:f.period,extraordinary:f.concept==='Aguinaldo',repeatMonths:[],origin:'rrhh',staffPaymentId:pay.id,by:user.name,at:opNow(),history:[{at:opNow(),by:user.name,event:'Pagado desde la ficha de RRHH',amount:pay.amount}]});
+ for(const x of parts)db.treasuryEntries.push({id:opId('TES'),requestId:'RRHH-'+pay.id,company:x.company,kind:'Egreso',category:'Sueldos y cargas sociales',concept:'Personal · '+f.concept+' · '+f.period,date:f.paidOn,month:f.paidOn.slice(0,7),unit:x.unit,account:x.ledger,projected:x.amount,real:x.amount,realDate:f.paidOn,state:'Realizado',opMonth:f.period,extraordinary:f.concept==='Aguinaldo',repeatMonths:[],origin:'rrhh',staffPaymentId:pay.id,by:user.name,at:opNow(),history:[{at:opNow(),by:user.name,event:'Pagado desde la ficha de RRHH',amount:x.amount}]});
  if(file){db.staffFiles=db.staffFiles||[];db.staffFiles.unshift({id:opId('ARC'),company:co(),staffId:id,category:'Recibo de sueldo',note:f.concept+' '+f.period,docDate:f.paidOn,paymentId:pay.id,photo:file.dataURL,mime:file.type,size:file.size,at:opNow(),by:user.name})}
  log('Egreso de personal',p.name+' · '+pay.id);finish('Pago de haberes registrado');
 }
@@ -86,7 +111,12 @@ function staffFileForm(id){
 }
 function staffPaymentForm(id){
  if(user.role!=='Dirección'||!guard())return;const p=db.staff.find(x=>x.id===id&&x.company===co());if(!p)return;
- modal('Registrar pago · '+esc(p.name),`<form onsubmit="saveStaffPayment(event,'${esc(id)}')"><div class="form-grid">${field('Concepto',staffPickSelect('concept',STAFF_CONCEPTS,''))}${field('Corresponde al mes',inp('period',opToday().slice(0,7),'month','required'))}${field('Fecha de pago',inp('paidOn',opToday(),'date','required'))}${field('Importe',inp('amount','','number','min=".01" step=".01" required'))}${field('Forma de pago',staffPickSelect('method',STAFF_METHODS,''))}${field('Cuenta de la que salió',`<select name="account">${(STAFF_ACCOUNTS[co()]||[]).map(a=>`<option value="${a[0]}">${esc(a[1])}</option>`).join('')}</select>`)}${field('Referencia única del pago',inp('reference','','text','required maxlength="100"'))}</div>${field('Recibo o comprobante (opcional)','<input type="file" name="file" accept="image/png,image/jpeg,image/webp,application/pdf" onchange="staffShrinkInput(this)">')}${field('Observación (opcional)',inp('note','','text','maxlength="300"'))}<p class="muted">Se carga una sola vez: queda en la ficha de la persona y como egreso en Tesorería de ${esc(co())} (rubro Sueldos).</p><button class="primary">Registrar pago</button></form>`);
+ const own=STAFF_ACCOUNTS[co()]||[],banks=own.filter(a=>!/Efectivo$/.test(a[0])),otherName=co()==='Obal'?'Demo (Villa Allende)':'Obal';
+ modal('Registrar pago · '+esc(p.name),`<form onsubmit="saveStaffPayment(event,'${esc(id)}')"><div class="form-grid">${field('Concepto',staffPickSelect('concept',STAFF_CONCEPTS,''))}${field('Corresponde al mes',inp('period',opToday().slice(0,7),'month','required'))}${field('Fecha de pago',inp('paidOn',opToday(),'date','required'))}${field('Referencia única del pago',inp('reference','','text','required maxlength="100"'))}</div>
+ <h4>Liquidación (opcional): detallá los conceptos y el total se calcula solo</h4><div class="form-grid">${STAFF_LIQ.map(([k,l])=>field(l,inp(k,'','number','min="0" step=".01"'))).join('')}${field('Adelantos (se restan)',inp('c_adelantos','','number','min="0" step=".01"'))}</div>
+ <h4>Reparto del pago (si cargaste conceptos, tiene que sumar el total)</h4><div class="form-grid">${field('Por banco / transferencia',inp('r_banco','','number','min="0" step=".01"'))}${field('Banco del que salió',`<select name="bankAccount"><option value="">—</option>${banks.map(a=>`<option value="${a[0]}">${esc(a[1])}</option>`).join('')}</select>`)}${field('En efectivo desde la caja de '+esc(co()),inp('r_efectivo','','number','min="0" step=".01"'))}${field('En efectivo que paga '+otherName,inp('r_otra','','number','min="0" step=".01"'))}</div>
+ <h4>Pago simple (sin conceptos)</h4><div class="form-grid">${field('Importe',inp('amount','','number','min=".01" step=".01"'))}${field('Forma de pago',staffPickSelect('method',STAFF_METHODS,''))}${field('Cuenta de la que salió',`<select name="account">${own.map(a=>`<option value="${a[0]}">${esc(a[1])}</option>`).join('')}</select>`)}</div>
+ ${field('Recibo o comprobante (opcional)','<input type="file" name="file" accept="image/png,image/jpeg,image/webp,application/pdf" onchange="staffShrinkInput(this)">')}${field('Observación (opcional)',inp('note','','text','maxlength="300"'))}<p class="muted">Se carga una sola vez: queda en la ficha de la persona y como egreso en Tesorería de cada empresa que pagó (rubro Sueldos).</p><button class="primary">Registrar pago</button></form>`);
 }
 function staffOpen(id){staffSel=id;render()}
 function staffClose(){staffSel=null;render()}
@@ -101,7 +131,7 @@ function staffDetail(p){
  +`<div class="two" style="margin-top:0"><section class="card"><h3>Datos personales</h3><table>${row('DNI',p.document)}${row('CUIL',p.cuil)}${row('Nacimiento',p.birth)}${row('Estado civil',p.civil)}${row('Domicilio',p.address)}${row('Teléfono',p.contact)}${row('Email',p.email)}${row('Emergencia',[p.emergencyName,p.emergencyPhone].filter(Boolean).join(' · '))}${row('Obra social',p.healthInsurance)}${row('Banco / CBU / alias',p.bank)}</table></section>
  <section class="card"><h3>Trabajo</h3><table>${row('Ingreso',p.start)}${row('Puesto',p.position)}${row('Sector / sucursal',p.area)}${row('Contratación',p.contract)}${row('Horario',p.schedule)}${row('Sueldo de referencia',p.salary==null?'':money(p.salary))}${p.status==='Baja'?row('Baja',[p.endDate,p.endReason].filter(Boolean).join(' · ')):''}${row('Acuerdo inicial de contratación',p.initialAgreement)}${row('Condiciones acordadas',p.notes)}</table></section></div>
  <section class="card"><div class="heading" style="margin:0"><h3>Carpeta de archivos</h3><div class="actions"><button class="primary" data-id="${esc(p.id)}" onclick="staffFileForm(this.dataset.id)">Subir archivo</button></div></div>${folder}</section>
- <section class="card"><div class="heading" style="margin:0"><h3>Pagos de haberes</h3><div class="actions"><button class="primary" data-id="${esc(p.id)}" onclick="staffPaymentForm(this.dataset.id)">Registrar pago</button></div></div>${table(['MES','CONCEPTO','FECHA DE PAGO','FORMA','REFERENCIA','IMPORTE'],pays.map(x=>`<tr><td>${esc(x.period)}</td><td>${esc(x.concept)}${x.note?`<small>${esc(x.note)}</small>`:''}</td><td>${esc(x.paidOn||'')}</td><td>${esc(x.method||'')}</td><td>${esc(x.reference)}</td><td>${money(x.amount)}</td></tr>`))}${pays.length?`<p class="muted">Total registrado: <b>${money(total)}</b></p>`:''}</section>`;
+ <section class="card"><div class="heading" style="margin:0"><h3>Pagos de haberes</h3><div class="actions"><button class="primary" data-id="${esc(p.id)}" onclick="staffPaymentForm(this.dataset.id)">Registrar pago</button></div></div>${table(['MES','CONCEPTO','FECHA DE PAGO','FORMA','REFERENCIA','IMPORTE'],pays.map(x=>`<tr><td>${esc(x.period)}</td><td>${esc(x.concept)}${x.liquidation?`<small>${x.liquidation.items.map(i=>esc(i.concept)+' '+money(i.amount)).join(' · ')}${x.liquidation.advances?' · Adelantos −'+money(x.liquidation.advances):''}</small>`:''}${x.note?`<small>${esc(x.note)}</small>`:''}</td><td>${esc(x.paidOn||'')}</td><td>${esc(x.method||'')}${x.parts&&x.parts.length>1?`<small>${x.parts.map(q=>esc(q.company)+' · '+esc(q.account)+' '+money(q.amount)).join(' · ')}</small>`:''}</td><td>${esc(x.reference)}</td><td>${money(x.amount)}</td></tr>`))}${pays.length?`<p class="muted">Total registrado: <b>${money(total)}</b></p>`:''}</section>`;
 }
 views.staff=function(){
  if(user.role!=='Dirección')return set(empty('Acceso reservado a Dirección'));
