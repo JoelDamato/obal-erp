@@ -46,7 +46,7 @@ function ticketHTML({sale,info,fiscal:d,simulation:sim,copy=false}){
  const total=d?d.total/100:sim?sim.amount:sale.total;
  const items=lines.map((l,i)=>{
   const original=sale?.lines?.[i],p=original&&pby(original.id);
-  const code=l.code||original?.code||(p&&(!d||p.name===l.name)?p.code:'');
+  const code=String(l.code??original?.code??(p&&(!d||p.name===l.name)?p.code:'')??'').trim().slice(-5);
   const qty=l.qty??l.units;
   return `<tbody><tr><th colspan="3">${code?'<span>'+esc(code)+'</span> ':''}${esc(l.name||p?.name||l.id)}</th></tr>
    <tr><td>${num(qty)}</td><td>${money(l.price/rate)}</td><td>${money(qty*l.price/rate)}</td></tr></tbody>`;

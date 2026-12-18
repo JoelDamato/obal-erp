@@ -10,7 +10,7 @@ try{
  await p.addScriptTag({content:`const co=()=>'Obal',pby=()=>null,terminalLabel=t=>t,toast=()=>{};`+
   readFileSync('dist/app.js','utf8').match(/const moneyFormatter=.*?const esc=.*?;(?=const |\n)/)[0]});
  await p.addScriptTag({path:'dist/tickets.js'});
- const lines=[{name:'Detergente concentrado 500 ml',qty:1,price:2770,code:'78904554'},{name:'Esponja multiuso',qty:2,price:2250,code:'77983445'},{name:'Bolsas de residuos reforzadas 80 × 110 cm',qty:4,price:3080,code:'77983446'}];
+ const lines=[{name:'Detergente concentrado 500 ml',qty:1,price:2770,code:'78904554'},{name:'Esponja multiuso',qty:2,price:2250,code:'0012'},{name:'Bolsas de residuos reforzadas 80 × 110 cm',qty:4,price:3080,code:'ART-83446'}];
  const sale={id:'DEMO-01',date:'17/12/2026 09:57',company:'Obal',client:'Consumidor final',user:'Vendedor de prueba',payment:'QR',terminal:'Caja 1',total:19590,lines};
  const info={company:'Obal',name:'OBAL S.R.L.',issuer:'30715204173',label:'00006',address:'Padre Mariani 191, Villa Allende, Córdoba',iibb:'281657640'};
  const qr=await QRCode.toDataURL('MUESTRA SIN VALIDEZ FISCAL');
@@ -23,7 +23,8 @@ try{
   const t=await browser.newPage({viewport:{width:310,height:300}});
   await t.emulateMedia({media:'print'});await t.setContent(html);
   const text=await t.locator('body').innerText();
-  assert.ok(text.includes('19.590,00')&&text.includes('78904554')&&text.includes('Vendedor de prueba'));
+  assert.ok(text.includes('19.590,00')&&!text.includes('78904554')&&text.includes('Vendedor de prueba'));
+  assert.deepEqual(await t.locator('tbody th span').allTextContents(),['04554','0012','83446']);
   assert.equal(await t.locator('svg[aria-label="OBAL Embalajes & Descartables"]').count(),1);
   assert.equal(await t.locator('.obal-ink').evaluate(el=>getComputedStyle(el).color),'rgb(0, 0, 0)');
   assert.equal(await t.locator('img').count(),fiscal?1:0);
