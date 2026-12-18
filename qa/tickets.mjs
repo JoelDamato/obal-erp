@@ -24,7 +24,8 @@ try{
   await t.emulateMedia({media:'print'});await t.setContent(html);
   const text=await t.locator('body').innerText();
   assert.ok(text.includes('19.590,00')&&text.includes('78904554')&&text.includes('Vendedor de prueba'));
-  assert.equal(await t.locator('svg[aria-label="OBAL Descartables"]').count(),1);
+  assert.equal(await t.locator('svg[aria-label="OBAL Embalajes & Descartables"]').count(),1);
+  assert.equal(await t.locator('.obal-ink').evaluate(el=>getComputedStyle(el).color),'rgb(0, 0, 0)');
   assert.equal(await t.locator('img').count(),fiscal?1:0);
   assert.equal(text.includes('CAE'),!!fiscal);
   assert.ok(text.includes(({A:'Neto gravado',B:'IVA contenido',NC:'Comprobante asociado',operativo:'NO VÁLIDA COMO FACTURA'})[variant]));
