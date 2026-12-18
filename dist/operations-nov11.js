@@ -19,7 +19,7 @@ function operationalPermission(kind='write'){
  const scoped=kind==='pos'||kind==='bank';
  if(scoped&&(!['Obal','Villa Allende'].includes(co())||(user.companies&&!user.companies.includes(co())))){toast('Elegí una sucursal habilitada para continuar.');return false;}
  if(kind==='bank'&&!['Dirección','Administración'].includes(user.role))return false;
- if(documentView==='all'&&!(user.role==='Dirección'&&(kind==='bank'||kind==='pos'&&page==='sales'))){toast('Para esta acción elegí una vista operativa.');return false;}
+ if(documentView==='all'){toast('Central es solo consulta. Elegí una vista operativa para registrar.');return false;}
  if(co()==='Todas'){toast('Elegí una empresa para registrar.');return false;}
  if(kind==='admin'&&!['Dirección','Administración'].includes(user.role)){toast('Esta acción corresponde a Administración o Dirección.');return false;}
  if(kind==='approve'&&!['Dirección','Coordinación'].includes(user.role)){toast('Requiere aprobación de Coordinación o Dirección.');return false;}
@@ -40,7 +40,21 @@ views.sales=function(){salesOperations();const f=document.querySelector('form[on
  const terminal=f.querySelector('[name=terminal]');terminal.innerHTML=options(db.terminals[co()]||[],myCashSession()?.terminal);if(myCashSession())terminal.value=myCashSession().terminal;
  document.querySelector('#content').insertAdjacentHTML('beforeend',saleHistoryHTML());
 };
-function saleHistoryHTML(){return `<section id="pos-history" class="card" style="margin-top:20px"><h3>Ventas confirmadas · comprobantes y correcciones</h3>${table(['VENTA','CLIENTE','IMPORTE','MEDIO / SESIÓN',''],companyRecords(db.sales).filter(s=>documentView==='all'||saleDocumentState(s)===documentView).slice(0,30).map(s=>`<tr><td>${esc(s.id)}</td><td>${esc(s.client)}</td><td>${money(s.total)}</td><td>${esc(s.payment)} ${esc(s.bankName||"")}<small>${esc(s.cashSessionId||'Histórica sin sesión')}</small></td><td><button data-sale="${esc(s.id)}" onclick="printOperationalTicket(this.dataset.sale)">Imprimir ticket</button><button onclick="correctPaymentForm('${s.id}')">Corregir cobro</button><button onclick="fiscalForm('${s.id}')">Comprobante</button></td></tr>`))}</section>`}
+function saleHistoryHTML(offset=0){
+ const central=documentView==='all',rows=companyRecords(db.sales).filter(s=>central||saleDocumentState(s)===documentView);
+ const more=offset+30<rows.length;
+ return `<section id="pos-history" class="card" style="margin-top:20px"><h3>Ventas confirmadas · comprobantes y correcciones</h3>
+ ${table(['VENTA / SUCURSAL','CLIENTE','IMPORTE','MEDIO / SESIÓN','COMPROBANTE',''],rows.slice(offset,offset+30).map(s=>`<tr>
+ <td>${esc(s.id)}<small>${esc(s.company)} · ${esc(s.date)}</small></td><td>${esc(s.client)}</td><td>${money(s.total)}</td>
+ <td>${esc(s.payment)} ${esc(s.bankName||"")}<small>${esc(s.cashSessionId||'Histórica sin sesión')}</small></td>
+ <td>${esc(s.invoiceReference||'Sin factura vinculada')}</td>
+ <td>${co()==='Todas'?'':`<button data-sale="${esc(s.id)}" onclick="printOperationalTicket(this.dataset.sale)">Imprimir ticket</button>
+ ${central?'':`<button data-sale-id="${esc(s.id)}" onclick="correctPaymentForm(this.dataset.saleId)">Corregir cobro</button>`}
+ <button data-sale-id="${esc(s.id)}" onclick="fiscalForm(this.dataset.saleId)">Comprobante</button>`}</td></tr>`))}
+ ${offset||more?`<div class="actions"><button ${offset?'':'disabled'} onclick="this.closest('section').outerHTML=saleHistoryHTML(${offset-30})">Anterior</button>
+ ${offset+1}–${Math.min(rows.length,offset+30)} de ${rows.length}
+ <button ${more?'':'disabled'} onclick="this.closest('section').outerHTML=saleHistoryHTML(${offset+30})">Siguiente</button></div>`:''}</section>`;
+}
 function demoCuit(){const input=document.querySelector('[name=cuit]'),digits=input.value.replace(/\D/g,'');if(digits.length!==11)return toast('Ingresá 11 dígitos para simular la consulta');fiscalDraft.cuit=digits;toast('Consulta de prueba: no se consultó ARCA. Completá la condición fiscal manualmente.');}
 addCart=function(e){const f=values(e);if(!guard('pos'))return;const p=pby(f.product),units=+f.qty;if(!p||!Number.isFinite(units)||units<=0||(p.unit==='un'&&!Number.isInteger(units)))return toast('Revisá la cantidad');const old=cart.find(l=>l.id===p.id),total=(old?.units||0)+units;if(old)old.units=total;else cart.push({id:p.id,units,qty:units,cost:p.cost});repriceCart();saleUnits=1;views.sales();if(total>available(p))toast('Stock insuficiente: se permite vender y quedará una alerta de control')};
 checkout=function(e){const f=values(e);if(!guard('pos')||!cart.length)return;const session=myCashSession();if(!session||session.state!=='open')return toast('Abrí tu sesión de caja antes de confirmar la venta');if(f.terminal!==session.terminal)return toast('La venta debe usar la caja de tu sesión');if(activeOrder&&db.customerOrders.some(o=>o.id===activeOrder&&(o.paid||o.saleId)))return toast('El pedido ya tiene una venta');repriceCart();const lines=structuredClone(cart),total=roundPrice(lines.reduce((n,l)=>n+l.qty*l.price,0));const advanceApplied=typeof orderAdvance==='function'?orderAdvance(db.customerOrders.find(o=>o.id===activeOrder)):0;const amountDue=roundPrice(total-advanceApplied);if(amountDue<0)return toast('La seña supera el total; revisá el pedido');const cash=f.payment==='Efectivo'?amountDue:f.payment==='Mixto'?Number(f.cashPart):0;if(!Number.isFinite(cash)||cash<0||cash>amountDue||!['Efectivo','Tarjeta','Transferencia','QR','Mixto'].includes(f.payment))return toast('Revisá el medio y monto del cobro');

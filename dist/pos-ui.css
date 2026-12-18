@@ -45,3 +45,12 @@ body:has(.pos-search) .content{padding-top:24px}
 .pos-customer{margin-bottom:14px}
 .pos-customer summary{cursor:pointer;font-size:13px;font-weight:600;padding:6px 0}
 .pos-customer details:not([open]){width:fit-content}
+
+#content .pos-consultation,#content:has(#central-pos) .heading button{display:none!important}
+#central-pos{margin-bottom:16px;border-left:4px solid #667480}
+#central-pos h2{margin:0;font-size:20px}
+#central-pos p{margin:8px 0 16px}
+#content .cart-row:has(.pos-remove)>div:first-child{min-width:0;overflow-wrap:anywhere}
+#content .cart-row:has(.pos-remove)>div:last-child{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+#content .pos-remove{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid #e5c9c4;color:#a23323;background:#fff7f4;font:24px/1 Arial;touch-action:manipulation}
+#content .pos-remove:hover{background:#fce3dd}

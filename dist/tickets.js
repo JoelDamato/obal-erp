@@ -57,14 +57,14 @@ function ticketHTML({sale,info,fiscal:d,simulation:sim,copy=false}){
  const registration=d?.registration||info.iibb;
  return `<!doctype html><html lang="es"><meta charset="utf-8"><title>${join(title,ref)}</title>
  <style>
- @page{margin:4mm}*{box-sizing:border-box}body{font:12px/1.32 Arial,sans-serif;color:#000;width:100%;max-width:71mm;margin:12px auto;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
- header,h1,footer,.warning,.notice{text-align:center}header svg{display:block;max-width:90%;margin:0 auto 6px}header strong{font-size:14px}
- h1{font-size:18px;text-transform:${sim?"none":"uppercase"};margin:0;line-height:1.2}.warning{padding:4px;border:2px solid;font-weight:bold}
- section,footer,table{border-top:1px dashed;margin-top:6px;padding-top:5px}section,footer,tbody,header{break-inside:avoid}
- .row{display:flex;gap:5px;justify-content:space-between}.row b{text-align:right}.total{font-size:17px;border-top:1px solid;padding-top:4px;margin-top:4px;font-weight:bold}
- table{width:100%;border-collapse:collapse;font:inherit}td,th{padding:2px 0;text-align:right}th:first-child,td:first-child{text-align:left}
- tbody th{font-weight:bold;padding-top:5px;text-transform:uppercase}tbody th span{font-weight:400;margin-right:5px}thead{border-bottom:1px solid}td{padding-bottom:3px}
- footer img{width:39mm;display:block;margin:auto}small,.fine{font-size:11px}button{margin-top:14px;width:100%;padding:10px;font-weight:bold}
+ @page{margin:4mm}*{box-sizing:border-box}body{font:12px/1.48 Arial,sans-serif;color:#000;width:100%;max-width:71mm;margin:12px auto;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+ header,h1,footer,.warning,.notice{text-align:center}header svg{display:block;max-width:90%;margin:3mm auto 4mm}header strong{font-size:14px}
+ h1{font-size:18px;text-transform:${sim?"none":"uppercase"};margin:6px 0 9px;line-height:1.25}.warning{margin:6px 0 10px;padding:6px;border:2px solid;font-weight:bold}
+ section,footer,table{border-top:1px dashed;margin-top:12px;padding-top:10px}section,footer,tbody,header{break-inside:avoid}
+ .row{display:flex;margin:3px 0;gap:10px;justify-content:space-between}.row b{text-align:right}.total{font-size:17px;border-top:1px solid;padding:7px 0;margin-top:10px;font-weight:bold}
+ table{width:100%;border-collapse:collapse;font:inherit}td,th{padding:5px 0;text-align:right}th:first-child,td:first-child{text-align:left}
+ tbody th{font-weight:bold;padding:9px 0 2px;text-transform:uppercase}tbody th span{font-weight:400;margin-right:5px}thead{border-bottom:1px solid}td{padding:3px 0 8px}tbody+tbody{border-top:1px dotted #777}.fine{margin-top:8px}footer{padding-bottom:4mm}
+ footer img{width:39mm;display:block;margin:8px auto 0}small,.fine{font-size:11px}button{margin-top:14px;width:100%;padding:10px;font-weight:bold}
  @media print{.obal-ink{color:#000}body{margin:0 auto}button{display:none}}
  </style><header>${brand}<strong>${esc(info.name||company)}</strong><br>${issuer?'CUIT '+esc(issuer):''}
  ${address?'<br>'+esc(address):''}<br>Tel. 351-6616650

@@ -7,6 +7,7 @@
   const profile=OBAL_BOOT.issuers?.[company];
   if(!profile)return null;
   const api=(action,body={})=>{
+   if(documentView==='all'&&!['settings','check','status'].includes(action))throw Error('Central es solo consulta.');
    if(co()!==company)throw Error('Cambió la sucursal. Abrí nuevamente el comprobante.');
    return obalApi('/api/fiscal/pv6','POST',{company,action,...body});
   };
@@ -47,9 +48,9 @@
    <p>El POS conserva el cobro por separado. Antes de solicitar un CAE se consulta el último número del tipo elegido. El sistema anterior conserva su propia numeración. Verificá que la venta no esté facturada allí.</p>
    <p>${mode==='off'?'Falta completar la conexión de producción con certificado y punto de venta exclusivo.':mode==='read'?'Solo consultas.':'Facturas A y B comunes por productos al 21 %, sin percepciones ni regímenes especiales. Notas de crédito totales desde el comprobante.'}</p>
    <div class="actions">${admin&&mode!=='off'?'<button id="pv-check">Consultar ARCA sin emitir</button>':''}
-   ${enabled&&user.role==='Dirección'?'<button id="pv-stop">Suspender emisión</button>':''}</div>
+   ${documentView!=='all'&&enabled&&user.role==='Dirección'?'<button id="pv-stop">Suspender emisión</button>':''}</div>
    <p id="pv-result" role="status"></p>
-   ${user.role==='Dirección'&&mode==='live'&&!enabled?`<form id="pv-config"><h3>Habilitación de producción</h3>
+   ${documentView!=='all'&&user.role==='Dirección'&&mode==='live'&&!enabled?`<form id="pv-config"><h3>Habilitación de producción</h3>
    <label>Inicio de actividades de ${esc(name)} <input type="date" name="start" required></label>
    ${company==='Villa Allende'?'<label>Domicilio comercial <input name="address" required minlength="6" maxlength="200"></label><label>Ingresos Brutos <input name="iibb" required maxlength="24"></label>':''}
    <p><label><input type="checkbox"  required> Confirmo el domicilio, el régimen común sin leyendas especiales ni percepciones y el uso exclusivo del ${label} en este ERP. Autorizo usar el certificado de ${esc(name)} para solicitar CAE reales.</label></p>
@@ -99,8 +100,8 @@
    return;
   }
   const inv=docs.find(d=>d.type===1||d.type===6),note=docs.find(d=>d!==inv);
-  const canInvoice=enabled&&draft&&(!inv||inv.status==='rejected');
-  const canCredit=enabled&&admin&&inv?.status==='authorized'&&(!note||note.status==='rejected');
+  const canInvoice=documentView!=='all'&&enabled&&draft&&(!inv||inv.status==='rejected');
+  const canCredit=documentView!=='all'&&enabled&&admin&&inv?.status==='authorized'&&(!note||note.status==='rejected');
   const s=db.sales.find(x=>x.id===id&&x.company===company);
   if(inv?.status==='authorized'&&s){s.invoiceReference=inv.reference;s.documentStatus='invoiced';if(note?.status==='authorized')s.creditReference=note.reference}
   modal(esc(name)+' · '+esc(id)+' · '+label,`
@@ -109,7 +110,7 @@
   ${docs.map((d,i)=>`<section class="card"><b>${esc(d.reference||('Tipo '+d.type+' · '+label+'-'+d.number))}</b> · ${money(d.total/100)}
   <p>${d.status==='authorized'?'Autorizado por ARCA · CAE '+esc(d.cae)+' · Vence '+fmt(d.expires):d.status==='rejected'?'Rechazado':'Resultado pendiente. No repitas la venta ni factures por otro sistema.'}</p>
   <p>${esc(d.message)}</p>
-  ${d.status==='authorized'?`<button id="pv-print-${i}">Imprimir / PDF</button>`:d.status==='rejected'?'':`<button id="pv-query-${i}">Consultar sin reenviar</button>`}</section>`).join('')}
+  ${d.status==='authorized'?`<button id="pv-print-${i}">Imprimir / PDF</button>`:d.status==='rejected'||documentView==='all'?'':`<button id="pv-query-${i}">Consultar sin reenviar</button>`}</section>`).join('')}
   ${!enabled?'<p class="notice">Emisión real deshabilitada. Dirección puede revisar Facturación y conexión.</p>':''}
   ${canInvoice?'<button class="primary" id="pv-send">Emitir factura real en ARCA</button>':''}
   ${canCredit?'<p>La nota de crédito anula el importe fiscal completo. La devolución de dinero y mercadería se registra por separado.</p><input maxlength="180" id="pv-reason" placeholder="Motivo de la nota de crédito"><button id="pv-credit">Emitir nota de crédito total</button>':''}

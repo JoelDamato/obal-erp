@@ -26,6 +26,7 @@ function changeDocumentView(value){if(!['all','invoiced','pending'].includes(val
  // Keep the checkout, modal and current input selection intact.
  applyViewClasses();
  history.outerHTML=saleHistoryHTML();
+ if(typeof syncPosView==='function')syncPosView();
  toast({all:'Central',invoiced:'OBAL',pending:'Facturas 2'}[value]);
 }
 function documentarySummary(){const rows=salesBreakdown().filter(r=>documentView==='all'||r.state===documentView),total=rows.reduce((a,r)=>a+r.total,0);return `<section class="document-summary"><div><b>Ventas confirmadas · ${esc(co())}</b><small>${documentView==='all'?'Central':documentView==='invoiced'?'Vista: OBAL':'Vista: Facturas 2'}. Stock, caja y reposición incluyen todas las ventas confirmadas.</small></div><div class="document-totals">${rows.map(r=>`<span>${r.state==='invoiced'?'Facturadas':'Pendientes de facturar'}<strong>${money(r.total)}</strong><small>${r.count} ventas · efectivo ${money(r.cash)}</small></span>`).join('')}${documentView==='all'?`<span>Total Central<strong>${money(total)}</strong><small>No incluye presupuestos sin confirmar</small></span>`:''}</div><button onclick="saleDocuments()">Ver ventas y comprobantes</button></section>`}

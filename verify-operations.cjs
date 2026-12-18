@@ -8,8 +8,8 @@ render=()=>{};views.sales=()=>{};const ev=f=>({preventDefault(){},target:f});
 function reset(){db=seed();user=profiles.direccion;documentView='invoiced';documentRendering=false;cart=[];saleClient='final';page='sales';activeOrder=null;}
 reset();
 documentView='all';db.company='Todas';assert.equal(guard('pos'),false);
-db.company='Obal';assert.equal(guard('pos'),true);assert.equal(guard(),false);
-page='catalog';assert.equal(guard('pos'),false);page='sales';
+db.company='Obal';assert.equal(guard('pos'),false);assert.equal(guard('bank'),false);assert.equal(guard(),false);
+page='catalog';assert.equal(guard('pos'),false);page='sales';documentView='pending';
 db.bankAccounts.push({id:'qr',company:'Obal',name:'Francés',methods:['QR']},{id:'villa',company:'Villa Allende',name:'Otra',methods:['Tarjeta']});
 openCashSession(ev({terminal:'Caja 1',opening:'0',expectedClose:''}));
 addCart(ev({product:'1',qty:'1'}));

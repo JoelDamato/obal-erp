@@ -1,6 +1,6 @@
 import {chromium} from '@playwright/test';import assert from 'node:assert/strict';import {randomUUID} from 'node:crypto';import {auth} from '../server/auth.mjs';import {pool} from '../server/db.mjs';
 if(new URL(process.env.DATABASE_URL).pathname!=='/obal_qa')throw Error('Solo QA');const password='QA-'+randomUUID(),email='pos-'+randomUUID()+'@example.test';let browser,id;
-try{const u=await auth.api.signUpEmail({body:{email,password,name:'QA POS'}});id=u.user.id;await pool.query("INSERT INTO obal_members(user_id,role,companies) VALUES($1,'Dirección',$2)",[id,JSON.stringify(['Obal','Villa Allende'])]);browser=await chromium.launch();const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://localhost:8787/login.html');await page.locator('#email').fill(email);await page.locator('#password').fill(password);await page.locator('#submit').click();await page.waitForFunction(()=>window.databaseReady?.());await page.evaluate(()=>{changeDocumentView('all');go('treasury')});
+try{const u=await auth.api.signUpEmail({body:{email,password,name:'QA POS'}});id=u.user.id;await pool.query("INSERT INTO obal_members(user_id,role,companies) VALUES($1,'Dirección',$2)",[id,JSON.stringify(['Obal','Villa Allende'])]);browser=await chromium.launch();const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://localhost:8787/login.html');await page.locator('#email').fill(email);await page.locator('#password').fill(password);await page.locator('#submit').click();await page.waitForFunction(()=>window.databaseReady?.());await page.evaluate(()=>{changeDocumentView('pending');go('treasury')});
  await page.getByText('Medios de cobro',{exact:true}).click();
  await page.getByText('Agregar cuenta',{exact:true}).click();
  const account='Francés QA '+randomUUID().slice(0,8);
@@ -49,6 +49,9 @@ for(const [condition,letter,partial] of [['Consumidor final','B',true],['Monotri
   for(const digit of [1,2,3])await client.press('Alt+Digit'+digit);
   assert.equal(await client.inputValue(),'Prueba ticket QA');
   assert.equal(await page.evaluate(()=>documentView),'all');
+  assert.equal(await client.isVisible(),false);
+  await page.keyboard.press('Alt+Digit2');
+  assert.equal(await client.inputValue(),'Prueba ticket QA');
  }
  await byText('Confirmar venta simulada').click();
  if(condition==='Consumidor final')await page.waitForFunction(name=>db.sales[0].bankName===name&&db.sales[0].payment==='QR',account);

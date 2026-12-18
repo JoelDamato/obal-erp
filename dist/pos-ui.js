@@ -215,5 +215,25 @@
    if(!info?.enabled)checkoutForm.querySelector('[data-registry]').nextElementSibling.textContent='El cobro registra la venta. La emisión de Villa Allende todavía no está habilitada.';
   }
   search(input);
+  syncPosView();
  };
 })();
+
+function syncPosView(){
+ const history=document.querySelector('#pos-history');
+ if(!history)return;
+ const central=documentView==='all',panel=document.querySelector('#pos-checkout')?.closest('.two');
+ if(!panel)return;
+ const details=history.closest('details');
+ if(central){
+  if(panel.contains(document.activeElement))panel.posFocus=document.activeElement;
+  if(document.querySelector('#modal[open]'))closeModal();
+  if(!document.querySelector('#central-pos'))panel.insertAdjacentHTML('beforebegin',
+   `<section id="central-pos" class="card"><h2>Central · Solo consulta</h2><p>Historial conjunto de ventas de Demo y ARCA. Para vender, elegí una vista operativa.</p><div class="actions"><button onclick="changeDocumentView('invoiced')">OBAL · ⌥ 1</button><button onclick="changeDocumentView('pending')">Facturas 2 · ⌥ 2</button></div></section>`);
+ }else document.querySelector('#central-pos')?.remove();
+ panel.inert=central;
+ panel.classList.toggle('pos-consultation',central);
+ if(details)details.open=central;
+ history.querySelector('h3').textContent=central?'Ventas y comprobantes · Demo y ARCA':'Ventas confirmadas · comprobantes y correcciones';
+ if(!central&&panel.posFocus){panel.posFocus.focus({preventScroll:true});panel.posFocus=null}
+}
