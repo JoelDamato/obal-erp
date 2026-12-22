@@ -7,6 +7,7 @@
   const profile=OBAL_BOOT.issuers?.[company];
   if(!profile)return null;
   const api=(action,body={})=>{
+   if(action==='invoice'&&documentView!=='invoiced')throw Error('La emisión de facturas requiere la vista ⌥1.');
    if(documentView==='all'&&!['settings','check','status'].includes(action))throw Error('Central es solo consulta.');
    if(co()!==company)throw Error('Cambió la sucursal. Abrí nuevamente el comprobante.');
    return obalApi('/api/fiscal/pv6','POST',{company,action,...body});
@@ -29,7 +30,9 @@
   const box=v.closest('label');if(box)box.style.display='none';
   v.style.display='none';
   const hint=v.form.querySelector('[data-registry]')?.nextElementSibling;
-  if(hint?.matches('.muted'))hint.textContent='El cobro guarda la venta sin emitir. Para facturar, abrí Comprobante después del cobro y confirmá la emisión en ARCA. IVA 21 %.';
+  if(hint?.matches('.muted')){
+   hint.innerHTML='<span class="pos-invoice-help">El cobro guarda la venta sin emitir. Para facturar, abrí Comprobante después del cobro y confirmá la emisión en ARCA. IVA 21 %.</span><span class="pos-ticket-help">Después de cobrar, elegí Imprimir ticket para obtener el ticket no fiscal.</span>';
+  }
  };
  views.fiscal=async function(){
   const info=branch(co());
@@ -101,7 +104,7 @@
    return;
   }
   const inv=docs.find(d=>d.type===1||d.type===6),note=docs.find(d=>d!==inv);
-  const canInvoice=documentView!=='all'&&enabled&&draft&&(!inv||inv.status==='rejected');
+  const canInvoice=documentView==='invoiced'&&enabled&&draft&&(!inv||inv.status==='rejected');
   const canCredit=documentView!=='all'&&enabled&&admin&&inv?.status==='authorized'&&(!note||note.status==='rejected');
   const s=db.sales.find(x=>x.id===id&&x.company===company);
   if(inv?.status==='authorized'&&s){s.invoiceReference=inv.reference;s.documentStatus='invoiced';if(note?.status==='authorized')s.creditReference=note.reference}
@@ -133,6 +136,7 @@
    if(out.isConnected)await fiscalForm(id);
   };
   const issue=(action,d,reason='')=>{
+   if(action==='invoice'&&documentView!=='invoiced')return;
    if(action==='credit'&&reason.trim().length<5)return toast('Indicá el motivo de la nota de crédito.');
    if(!confirm('¿Emitir '+(action==='credit'?'NOTA DE CRÉDITO TOTAL':'FACTURA')+' '+d.letter+' REAL por '+money(d.total/100)+' en ARCA?\n'+name+' · '+label+' · '+id+'\n'+d.condition+' '+d.cuit+'\nConfirmá que esta operación no se facturó en el otro sistema.'))return;
    send(action,{confirm:'EMITIR '+label,total:d.total,cuit:d.cuit,condition:d.condition,letter:d.letter,reason,requestId:crypto.randomUUID()});

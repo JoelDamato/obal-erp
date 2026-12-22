@@ -20,7 +20,8 @@ function operationsOverview(){
  const d=consolidatedOperations();
  return `<section class="card operations-overview"><div class="section-title"><h3>Central · ventas y compras · ${esc(co())}</h3><span class="pill">Todo el historial local</span></div><p class="muted">Facturadas y pendientes juntas, con el desglose de cada categoría.</p>`+table(['OPERACIONES','FACTURADAS','PENDIENTES DE FACTURA','TOTAL CENTRAL'],[['Ventas confirmadas',d.sales,d.salesTotal],['Compras recibidas',d.purchases,d.purchaseTotal]].map(([name,rows,total])=>`<tr><td><strong>${name}</strong></td>${rows.map(r=>`<td>${money(r.total)}<small>${r.count} ${name==='Ventas confirmadas'?'ventas':'recepciones'}</small></td>`).join('')}<td><strong>${money(total)}</strong></td></tr>`))+`<p class="muted">Cada venta o recepción se cuenta una sola vez. Vincular su factura cambia de categoría; los cargos de compra que se editen sí actualizan su importe. Compras pendientes: valorización provisional. No incluye presupuestos sin confirmar ni mercadería por recibir.</p><div class="actions"><button onclick="saleDocuments()">Ver ventas y comprobantes</button><button onclick="purchaseDocuments()">Ver recepciones y facturas</button></div></section>`;
 }
-function changeDocumentView(value){if(!['all','invoiced','pending'].includes(value))return;documentView=value;localStorage.setItem('obal-document-view',value);
+function changeDocumentView(value){if(!['all','invoiced','pending'].includes(value))return;if(value!==documentView&&document.querySelector('#modal[open] #pv-send'))closeModal();
+ documentView=value;localStorage.setItem('obal-document-view',value);
  const history=page==='sales'&&document.querySelector('#pos-history');
  if(!history)return render();
  // Keep the checkout, modal and current input selection intact.
