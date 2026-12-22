@@ -45,6 +45,7 @@
    OBAL_BOOT.issuers[company].enabled=!!enabled;
    panel.innerHTML=`<h3>${enabled?'Emisión real habilitada':'Emisión real bloqueada'}</h3>
    <p>CUIT ${cuit} · Responsable inscripto · IIBB ${esc(config?.iibb||info.iibb||'pendiente')} · ${esc(config?.address||info.address||'Domicilio pendiente')}</p>
+   ${info.fiscalAddress?`<p>Domicilio fiscal ARCA · ${esc(info.fiscalAddress)}<br>IIBB Córdoba · ${esc(info.iibbRegime)}</p>`:''}
    <p>El POS conserva el cobro por separado. Antes de solicitar un CAE se consulta el último número del tipo elegido. El sistema anterior conserva su propia numeración. Verificá que la venta no esté facturada allí.</p>
    <p>${mode==='off'?'Falta completar la conexión de producción con certificado y punto de venta exclusivo.':mode==='read'?'Solo consultas.':'Facturas A y B comunes por productos al 21 %, sin percepciones ni regímenes especiales. Notas de crédito totales desde el comprobante.'}</p>
    <div class="actions">${admin&&mode!=='off'?'<button id="pv-check">Consultar ARCA sin emitir</button>':''}
@@ -52,7 +53,7 @@
    <p id="pv-result" role="status"></p>
    ${documentView!=='all'&&user.role==='Dirección'&&mode==='live'&&!enabled?`<form id="pv-config"><h3>Habilitación de producción</h3>
    <label>Inicio de actividades de ${esc(name)} <input type="date" name="start" required></label>
-   ${company==='Villa Allende'?'<label>Domicilio comercial <input name="address" required minlength="6" maxlength="200"></label><label>Ingresos Brutos <input name="iibb" required maxlength="24"></label>':''}
+   ${company==='Villa Allende'?`<label>Domicilio comercial <input name="address" required minlength="6" maxlength="200" value="${esc(config?.address||'')}"></label><label>Ingresos Brutos <input name="iibb" value="${esc(info.iibb||'')}" ${info.iibb?'readonly':''} required maxlength="24"></label>`:''}
    <p><label><input type="checkbox"  required> Confirmo el domicilio, el régimen común sin leyendas especiales ni percepciones y el uso exclusivo del ${label} en este ERP. Autorizo usar el certificado de ${esc(name)} para solicitar CAE reales.</label></p>
    <button class="primary">Verificar ARCA y habilitar emisión real</button></form>`:''}
    <h3>Buscar una venta</h3><form id="pv-find"><label>Número de venta <input name="sale" required placeholder="V-000123"></label><button>Ver comprobante</button></form><h3>Comprobantes pendientes</h3>${pending.map((j,i)=>`<p>${esc(j.sale)} · Tipo ${esc(j.type)} · N° ${esc(j.number)} · ${j.status==='rejected'?'Rechazado':'Resultado pendiente'} <button id="pv-row-${i}">Revisar</button></p>`).join('')||'Sin solicitudes pendientes.'}`;
