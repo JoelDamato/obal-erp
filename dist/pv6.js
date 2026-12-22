@@ -113,7 +113,7 @@
   <p>${esc(d.message)}</p>
   ${d.status==='authorized'?`<button id="pv-print-${i}">Imprimir / PDF</button>`:d.status==='rejected'||documentView==='all'?'':`<button id="pv-query-${i}">Consultar sin reenviar</button>`}</section>`).join('')}
   ${!enabled?'<p class="notice">Emisión real deshabilitada. Dirección puede revisar Facturación y conexión.</p>':''}
-  ${canInvoice?'<button class="primary" id="pv-send">Emitir factura real en ARCA</button>':''}
+  ${canInvoice?'<button class="primary" id="pv-send">Emitir factura en ARCA</button>':''}
   ${canCredit?'<p>La nota de crédito anula el importe fiscal completo. La devolución de dinero y mercadería se registra por separado.</p><input maxlength="180" id="pv-reason" placeholder="Motivo de la nota de crédito"><button id="pv-credit">Emitir nota de crédito total</button>':''}
   <p id="pv-message" role="alert"></p><div class="actions"><button id="pv-refresh">Actualizar</button>${s?'<button id="pv-ticket">Ticket no fiscal</button>':''}</div>`);
   on('pv-ticket',()=>printOperationalTicket(id));on('pv-refresh',()=>fiscalForm(id));
