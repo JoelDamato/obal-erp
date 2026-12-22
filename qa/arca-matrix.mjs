@@ -1,6 +1,9 @@
 import {chromium} from '@playwright/test';import assert from 'node:assert/strict';import {randomUUID} from 'node:crypto';import {auth} from '../server/auth.mjs';import {pool} from '../server/db.mjs';
 if(new URL(process.env.DATABASE_URL).pathname!=='/obal_qa')throw Error('Solo QA');const password='QA-'+randomUUID(),email='pos-'+randomUUID()+'@example.test';let browser,id;
-try{const u=await auth.api.signUpEmail({body:{email,password,name:'QA POS'}});id=u.user.id;await pool.query("INSERT INTO obal_members(user_id,role,companies) VALUES($1,'Dirección',$2)",[id,JSON.stringify(['Obal','Villa Allende'])]);browser=await chromium.launch();const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://localhost:8787/login.html');await page.locator('#email').fill(email);await page.locator('#password').fill(password);await page.locator('#submit').click();await page.waitForFunction(()=>window.databaseReady?.());await page.evaluate(()=>{changeDocumentView('pending');go('treasury')});
+const company=process.argv.includes('--villa')?'Villa Allende':'Obal';
+const point=company==='Obal'?'00006':'00003';
+try{const u=await auth.api.signUpEmail({body:{email,password,name:'QA POS'}});id=u.user.id;await pool.query("INSERT INTO obal_members(user_id,role,companies) VALUES($1,'Dirección',$2)",[id,JSON.stringify(['Obal','Villa Allende'])]);browser=await chromium.launch();const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://localhost:8787/login.html');await page.locator('#email').fill(email);await page.locator('#password').fill(password);await page.locator('#submit').click();await page.waitForFunction(()=>window.databaseReady?.());await page.locator('select[aria-label=Empresa]').selectOption(company);
+await page.evaluate(()=>{changeDocumentView('pending');go('treasury')});
  await page.getByText('Medios de cobro',{exact:true}).click();
  await page.getByText('Agregar cuenta',{exact:true}).click();
  const account='Francés QA '+randomUUID().slice(0,8);
@@ -23,7 +26,7 @@ const print=async (button,kind)=>{
  await button.click();
  const popup=await event;
  const text=await popup.locator('body').innerText();
- assert.ok(text.includes('SIN VALIDEZ FISCAL')&&text.includes(kind+' · PV 00006'),text.slice(0,120));
+ assert.ok(text.includes('SIN VALIDEZ FISCAL')&&text.includes(kind+' · PV '+point),text.slice(0,120));
  await popup.close();
 };
 for(const [condition,letter,partial] of [['Consumidor final','B',true],['Monotributo','A',true],['Responsable inscripto','A',false],['Exento','B',false]]){
@@ -72,7 +75,7 @@ for(const [condition,letter,partial] of [['Consumidor final','B',true],['Monotri
  await byText('Emitir / reintentar simulación').click();
  await byText('Nota de crédito total o parcial').waitFor();
  const snapshot=await page.evaluate(()=>({saleId:currentSimulation.sale.id,r:currentSimulation.receipt}));
- assert.equal(snapshot.r.condition,condition);assert.equal(snapshot.r.pointOfSale,'00006');assert.equal(snapshot.r.validFiscal,false);
+ assert.equal(snapshot.r.condition,condition);assert.equal(snapshot.r.pointOfSale,point);assert.equal(snapshot.r.validFiscal,false);
  assert.equal(snapshot.r.letter,letter);
  await print(byText('Reimprimir copia'),'Factura '+letter);
  for(let i=0;i<(partial?2:1);i++){
@@ -83,10 +86,10 @@ for(const [condition,letter,partial] of [['Consumidor final','B',true],['Monotri
   await detail.getByText(/Imprimir NC-SIM/).nth(i).waitFor();
   await print(detail.getByText(/Imprimir NC-SIM/).nth(i),'Nota de crédito '+letter);
  }
- const job=await page.evaluate(async saleId=>(await obalApi('/api/fiscal/document','POST',{company:'Obal',saleId})).job,snapshot.saleId);
+ const job=await page.evaluate(async ({company,saleId})=>(await obalApi('/api/fiscal/document','POST',{company,saleId})).job,{company,saleId:snapshot.saleId});
  assert.equal(job.response.notes.length,partial?2:1);
  assert.equal(job.response.notes.reduce((sum,n)=>sum+n.cents,0),Math.round(snapshot.r.amount*100));
- assert.ok(job.response.notes.every(n=>n.original===snapshot.r.reference&&n.validFiscal===false&&n.pointOfSale==='00006'));
+ assert.ok(job.response.notes.every(n=>n.original===snapshot.r.reference&&n.validFiscal===false&&n.pointOfSale===point));
  assert.equal(await byText('Nota de crédito total o parcial').count(),0);
  console.log('PASS',condition,letter,'NC',job.response.notes.length,'impresión y saldo 0');
 }

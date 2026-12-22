@@ -60,7 +60,7 @@ let fiscalJobs=[],fiscalBusy=false;
 const fiscalLabels={queued:'Pendiente / reintentable',processing:'Enviando',unknown:'Resultado incierto · consultar',rejected:'Rechazada · corregir datos',authorized:'Autorizada en simulación',blocked:'Configuración pendiente'};
 async function refreshFiscalJobs(){if(!window.obalApi)return;try{fiscalJobs=(await obalApi('/api/fiscal/jobs')).jobs;for(const j of fiscalJobs){const s=db.sales.find(s=>s.id===j.sale_id&&s.company===j.company);if(s&&j.status==='authorized'&&!j.response?.sandboxOnly){s.invoiceReference=j.response.reference;s.documentStatus='invoiced';s.fiscal={...s.fiscal,jobId:j.id,status:fiscalLabels.authorized};db.customerOrders.filter(o=>o.saleId===s.id&&o.company===s.company).forEach(o=>o.invoiced=true)}}save();}catch(e){toast(e.message)}}
 const oldFiscalForm=fiscalForm;fiscalForm=async function(id){if(!window.obalApi)return oldFiscalForm(id);const s=db.sales.find(s=>s.id===id&&s.company===co());if(!s)return;let j=fiscalJobs.find(j=>j.sale_id===id&&j.company===co());
-if(co()==='Obal'){
+if(['Obal','Villa Allende'].includes(co())){
  try{j=(await obalApi('/api/fiscal/document','POST',{company:co(),saleId:id})).job}
  catch(e){toast(e.message);return}
  if(co()!==s.company)return;
@@ -128,7 +128,7 @@ function renderSimulation(sale,job){
  <p>${esc([r.customer,r.cuit,r.condition,r.address].filter(Boolean).join(' · '))}</p>
  <p>Original ${money(r.amount)} · Saldo para notas <b>${money(available)}</b></p>
  ${r.notes.map((n,i)=>`<p>${esc(n.kind)} · ${money(n.cents/100)} · ${esc(n.reason)} <button onclick="printSimulation(${i})">Imprimir ${esc(n.reference)}</button></p>`).join('')}
- ${documentView!=='all'&&available>0&&sale.company==='Obal'?`<details><summary>Nota de crédito total o parcial</summary>
+ ${documentView!=='all'&&available>0&&sale.company===co()&&['Obal','Villa Allende'].includes(sale.company)?`<details><summary>Nota de crédito total o parcial</summary>
  <p>Solo simulación. No reintegra dinero ni modifica stock, saldos reales o caja.</p>
  <form onsubmit="simulateCredit(event)">
  ${field('Importe a acreditar',inp('amount',available,'number',`required min="0.01" max="${available}" step="0.01"`))}

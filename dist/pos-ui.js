@@ -224,7 +224,7 @@
    select.onchange();
   }
   if(checkoutForm&&customer)checkoutForm.prepend(customer);
-  if(checkoutForm&&window.OBAL_BOOT?.pv6Panel&&(info?.enabled||co()==='Villa Allende')){
+  if(checkoutForm&&window.OBAL_BOOT?.pv6Panel&&(info?.enabled||(co()==='Villa Allende'&&!info?.point))){
    checkoutForm.querySelector('button.primary').textContent='Confirmar venta';
    checkoutForm.elements.voucher.closest('label').hidden=true;
    if(!info?.enabled)checkoutForm.querySelector('[data-registry]').nextElementSibling.textContent='El cobro registra la venta. La emisión de Villa Allende todavía no está habilitada.';

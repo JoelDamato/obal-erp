@@ -92,12 +92,12 @@ export default async function handler(req,res){let event;const started=performan
   if(['/api/fiscal/taxpayer','/api/fiscal/credit','/api/fiscal/document'].includes(path)&&req.method==='POST'&&ui){
    const b=await body(req);
    permit(actor,['Dirección','Administración','Caja'],b.company);
-   if(!path.endsWith('/taxpayer')&&b.company!=='Obal')throw new AppError(422,'COMPANY','Seleccioná OBAL.');
+   if(!['Obal','Villa Allende'].includes(b.company))throw new AppError(422,'COMPANY','Seleccioná una sucursal.');
    if(path.endsWith('/taxpayer')){
     await rateLimit('registry:'+actor.id);
     return json(res,200,await lookup(b.company,b.cuit));
    }
-   if(actor.role==='Caja'&&!(await readState()).payload.sales.some(s=>s.company===b.company&&s.company===b.company&&s.id===b.saleId&&s.userId===actor.id))throw new AppError(403,'FORBIDDEN','Venta de otra caja.');
+   if(actor.role==='Caja'&&!(await readState()).payload.sales.some(s=>s.company===b.company&&s.id===b.saleId&&s.userId===actor.id))throw new AppError(403,'FORBIDDEN','Venta de otra caja.');
    if(path.endsWith('/credit'))return json(res,200,await credit(b,actor.id));
    const job=(await pool.query("SELECT id,status,sale_id,company,response,attempts FROM obal_fiscal_jobs WHERE company=$1 AND sale_id=$2 AND environment='simulation'",[b.company,b.saleId])).rows[0];
    return json(res,200,{job:job||null});

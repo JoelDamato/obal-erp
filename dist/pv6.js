@@ -84,7 +84,7 @@
   if(co()!==company)return;
   const {docs,draft,problem,enabled}=result;
   // Only return to the sandbox when there is no live attempt to recover.
-  if(!enabled&&company==='Villa Allende'&&!docs.length){
+  if(!enabled&&company==='Villa Allende'&&!info.point&&!docs.length){
    modal(esc(name)+' · '+esc(id),'<p>Emisión pendiente de habilitación para el CUIT '+info.cuit+'. El cobro queda registrado sin emitir una factura.</p><button id="local-ticket">Ticket no fiscal</button>');
    on('local-ticket',()=>{if(co()===company)printOperationalTicket(id)});
    return;

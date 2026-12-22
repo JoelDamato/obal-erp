@@ -59,5 +59,16 @@ test('OBAL usa 00006 en factura y NC de prueba sin afectar otra empresa',()=>{
  const nc=withCredit(invoice,{amount:100,reason:'Prueba',requestId:randomUUID()},'qa').notes[0];
  assert.equal(nc.pointOfSale,'00006');
  assert.equal(nc.validFiscal,false);
+});
+test('Villa Allende usa su propio punto configurado en factura y NC de prueba',t=>{
+ const key='VILLA_ALLENDE_WSFE_POINT',previous=process.env[key];
+ t.after(()=>{if(previous===undefined)delete process.env[key];else process.env[key]=previous});
+ process.env[key]='6';
  assert.equal(simulatedInvoice({company:'Villa Allende'}).pointOfSale,null);
+ process.env[key]='3';
+ const invoice={...receipt,...simulatedInvoice({company:'Villa Allende'})};
+ assert.equal(invoice.pointOfSale,'00003');
+ const nc=withCredit(invoice,{amount:100,reason:'Prueba',requestId:randomUUID()},'qa').notes[0];
+ assert.equal(nc.pointOfSale,'00003');
+ assert.equal(nc.validFiscal,false);
 });

@@ -1,3 +1,4 @@
+import {profile} from './issuers.mjs';
 import {readFullState} from './history-storage.mjs';
 import {randomUUID} from 'node:crypto';
 import {tx,pool,AppError} from './db.mjs';
@@ -45,7 +46,8 @@ export function simulatedInvoice(sale){
  if((cuit||letter==='A')&&(!validCuit(cuit)||/^0+$/.test(cuit)))throw new AppError(422,'INVALID_CUIT','Revisá el CUIT del receptor.');
  if(!['Responsable inscripto','Monotributo','Monotributista','Exento','Consumidor final'].includes(condition))throw new AppError(422,'CONDITION','Verificá la condición fiscal.');
  if(f.type?.startsWith('Factura ')&&f.type!=='Factura '+letter+' demo')throw new AppError(422,'LETTER','La letra no coincide con la condición del receptor.');
- return {pointOfSale:sale.company==='Obal'?'00006':null,letter,kind:'Factura '+letter,condition,cuit,customer:f.registry?.cuit===cuit?f.registry.name:sale.client,address:f.registry?.cuit===cuit?f.registry.address:'',tax:sale.taxPreview||null,notes:[],sandboxOnly:true};
+ const point=sale.company?profile(sale.company).point:null;
+ return {pointOfSale:point?String(point).padStart(5,'0'):null,letter,kind:'Factura '+letter,condition,cuit,customer:f.registry?.cuit===cuit?f.registry.name:sale.client,address:f.registry?.cuit===cuit?f.registry.address:'',tax:sale.taxPreview||null,notes:[],sandboxOnly:true};
 }
 export function withCredit(receipt,{amount,reason,requestId},actorId){
  if(!receipt?.sandboxOnly||receipt.validFiscal!==false||!['A','B'].includes(receipt.letter))throw new AppError(409,'NO_INVOICE','Se necesita una factura de prueba A o B.');
